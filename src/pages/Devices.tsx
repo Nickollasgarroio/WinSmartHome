@@ -1,0 +1,76 @@
+import { useEffect, useMemo, useState } from "react";
+import { Power, RefreshCw, Search, WifiOff } from "lucide-react";
+import { api, CATEGORY_LABELS, Device, iconUrl, isOn, switchCode } from "../lib/api";
+
+type Props = { devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void };
+
+export function Devices({ devices, loading, error, reload, setDevices }: Props) {
+  const [q, setQ] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+
+  useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return devices
+      .filter((d) => !s || d.name.toLowerCase().includes(s) || (CATEGORY_LABELS[d.category] ?? "").toLowerCase().includes(s))
+      .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+  }, [devices, q]);
+
+  async function toggle(d: Device) {
+    const code = switchCode(d);
+    if (!code) return;
+    const value = !isOn(d);
+    setPending(d.id);
+    try {
+      await api.sendCommand(d.id, code, value);
+      setDevices(devices.map((x) => (x.id === d.id ? { ...x, status: x.status.map((s) => (s.code === code ? { ...s, value } : s)) } : x)));
+    } catch (e) {
+      alert(String(e));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className="devices">
+      <div className="toolbar">
+        <div className="search">
+          <Search size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar dispositivo" />
+        </div>
+        <span className="count">{devices.length} dispositivos · {devices.filter((d) => d.online).length} online</span>
+        <button className="btn ghost" onClick={reload} disabled={loading}>
+          <RefreshCw size={16} className={loading ? "spin" : ""} /> Atualizar
+        </button>
+      </div>
+
+      {error && <div className="alert">{error}</div>}
+      {!error && !loading && !devices.length && <div className="empty">Nenhum dispositivo encontrado. Vincule sua conta Smart Life no projeto Tuya Cloud.</div>}
+
+      <div className="grid">
+        {list.map((d) => {
+          const on = isOn(d);
+          const canToggle = !!switchCode(d) && d.online;
+          return (
+            <article key={d.id} className={`card ${on ? "on" : ""} ${d.online ? "" : "offline"}`}>
+              <div className="card-top">
+                <div className="dev-icon">{iconUrl(d) ? <img src={iconUrl(d)} alt="" /> : <Power size={22} />}</div>
+                {canToggle && (
+                  <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={() => toggle(d)} aria-label={on ? "Desligar" : "Ligar"}>
+                    <i />
+                  </button>
+                )}
+              </div>
+              <h3>{d.name}</h3>
+              <p>
+                {d.online ? (CATEGORY_LABELS[d.category] ?? d.product_name ?? d.category) : <><WifiOff size={13} /> Offline</>}
+                {d.online && switchCode(d) && <span className="state"> · {on ? "Ligado" : "Desligado"}</span>}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
