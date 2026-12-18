@@ -130,3 +130,14 @@ main {
 .actions { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 .actions .ok { color: var(--ok); display: flex; align-items: center; gap: 6px; }
 .actions .err { color: #fda4af; }
+
+/* Voz */
+.panel h3 { display: flex; align-items: center; gap: 8px; }
+.progress { height: 6px; border-radius: 6px; background: #1a2131; overflow: hidden; }
+.progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width 0.2s; }
+.ok-line { display: flex; align-items: center; gap: 8px; color: var(--ok); font-size: 14px; }
+.ctl.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.5); }
+  50% { box-shadow: 0 0 0 14px rgba(34, 211, 238, 0); }
+}

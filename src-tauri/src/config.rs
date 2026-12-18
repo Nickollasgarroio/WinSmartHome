@@ -16,6 +16,9 @@ pub struct AppConfig {
     pub tuya: TuyaConfig,
     pub hotkey: String,
     pub start_minimized: bool,
+    pub voice_enabled: bool,
+    pub wake_word: String,
+    pub show_on_wake: bool,
 }
 
 impl Default for AppConfig {
@@ -24,6 +27,9 @@ impl Default for AppConfig {
             tuya: TuyaConfig { region: "us".into(), ..Default::default() },
             hotkey: "CommandOrControl+Shift+Space".into(),
             start_minimized: false,
+            voice_enabled: true,
+            wake_word: "assistente".into(),
+            show_on_wake: true,
         }
     }
 }

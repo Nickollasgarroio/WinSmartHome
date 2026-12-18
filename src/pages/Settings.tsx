@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, Keyboard } from "lucide-react";
+import { Check, Download, ExternalLink, Keyboard, Mic } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
 import { api, AppConfig, REGIONS } from "../lib/api";
 
 /** Converte um KeyboardEvent no formato de atalho do Tauri (ex: CommandOrControl+Shift+Space). */
@@ -19,7 +20,27 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => { api.getConfig().then(setCfg); }, []);
+  const [voice, setVoice] = useState<{ installed: boolean; running: boolean } | null>(null);
+  const [install, setInstall] = useState<{ stage: string; pct: number } | null>(null);
+
+  useEffect(() => {
+    api.getConfig().then(setCfg);
+    api.voiceStatus().then(setVoice);
+    const un = listen<{ stage: string; pct: number }>("voice-install", (e) => setInstall(e.payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+
+  async function installVoice() {
+    setInstall({ stage: "Iniciando", pct: 0 });
+    try {
+      await api.voiceInstall();
+      setVoice(await api.voiceStatus());
+      setInstall(null);
+    } catch (e) {
+      setInstall(null);
+      setMsg({ ok: false, text: String(e) });
+    }
+  }
   if (!cfg) return null;
 
   const setTuya = (k: keyof AppConfig["tuya"], v: string) => setCfg({ ...cfg, tuya: { ...cfg.tuya, [k]: v } });
@@ -29,6 +50,7 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
       await api.saveConfig(cfg!);
       const devs = await api.listDevices();
       setMsg({ ok: true, text: `Salvo! Conectado à Tuya com ${devs.length} dispositivos.` });
+      setVoice(await api.voiceStatus());
     } catch (e) {
       setMsg({ ok: false, text: String(e) });
     }
@@ -50,6 +72,30 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
           <select value={cfg.tuya.region} onChange={(e) => setTuya("region", e.target.value)}>
             {Object.entries(REGIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+        </label>
+      </div>
+
+      <div className="panel">
+        <h3><Mic size={18} /> Voz</h3>
+        <p className="hint">
+          Reconhecimento offline (Vosk): o áudio nunca sai do seu PC. Diga a palavra-chave seguida do comando,
+          ex: <b>"{cfg.wake_word || "assistente"}, acenda a luz da sala"</b>.
+        </p>
+        {voice && !voice.installed && (
+          <button className="btn ghost" onClick={installVoice} disabled={!!install}>
+            <Download size={16} /> {install ? `${install.stage}… ${install.pct}%` : "Baixar reconhecimento de voz em português (~40 MB)"}
+          </button>
+        )}
+        {install && <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>}
+        {voice?.installed && <span className="ok-line"><Check size={16} /> Reconhecimento de voz instalado{voice.running ? " · ouvindo" : ""}</span>}
+        <label className="check">
+          <input type="checkbox" checked={cfg.voice_enabled} onChange={(e) => setCfg({ ...cfg, voice_enabled: e.target.checked })} />
+          Ficar ouvindo a palavra-chave
+        </label>
+        <label>Palavra-chave<input value={cfg.wake_word} onChange={(e) => setCfg({ ...cfg, wake_word: e.target.value })} placeholder="assistente" /></label>
+        <label className="check">
+          <input type="checkbox" checked={cfg.show_on_wake} onChange={(e) => setCfg({ ...cfg, show_on_wake: e.target.checked })} />
+          Mostrar a janela ao ouvir a palavra-chave
         </label>
       </div>
 

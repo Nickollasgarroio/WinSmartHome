@@ -5,7 +5,7 @@ import { TitleBar } from "./components/TitleBar";
 import { Assistant } from "./pages/Assistant";
 import { Devices } from "./pages/Devices";
 import { Settings } from "./pages/Settings";
-import { api, Device } from "./lib/api";
+import { api, Device, VoiceState } from "./lib/api";
 
 const TITLES: Record<Page, string> = { assistant: "Assistente", devices: "Dispositivos Tuya", settings: "Configurações" };
 
@@ -17,6 +17,9 @@ export default function App() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const devicesRef = useRef<Device[]>([]);
+  const [voiceState, setVoiceState] = useState<VoiceState>("off");
+  const [partial, setPartial] = useState("");
+  const [voiceCommand, setVoiceCommand] = useState<{ id: number; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,7 +47,19 @@ export default function App() {
       setPage("assistant");
       setFocusSignal((n) => n + 1);
     });
-    return () => { un.then((f) => f()); };
+    const subs = [
+      un,
+      listen<VoiceState>("voice-state", (e) => {
+        setVoiceState(e.payload);
+        if (e.payload === "listening") { setPage("assistant"); setPartial(""); }
+      }),
+      listen<string>("voice-partial", (e) => setPartial(e.payload)),
+      listen<string>("voice-command", (e) => {
+        setPage("assistant");
+        setVoiceCommand({ id: Date.now(), text: e.payload });
+      }),
+    ];
+    return () => { subs.forEach((p) => p.then((f) => f())); };
   }, [load]);
 
   const update = (d: Device[]) => { devicesRef.current = d; setDevices(d); };
@@ -55,7 +70,8 @@ export default function App() {
       <main>
         <TitleBar title={TITLES[page]} />
         <div className="content">
-          {page === "assistant" && <Assistant devices={devices} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})} />}
+          {page === "assistant" && <Assistant ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
+              voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} onVoiceConsumed={() => setVoiceCommand(null)} />}
           {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} />}
           {page === "settings" && <Settings onSaved={() => load().catch(() => {})} />}
         </div>

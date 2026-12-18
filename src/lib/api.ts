@@ -1,7 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type TuyaConfig = { access_id: string; access_secret: string; region: string };
-export type AppConfig = { tuya: TuyaConfig; hotkey: string; start_minimized: boolean };
+export type AppConfig = {
+  tuya: TuyaConfig;
+  hotkey: string;
+  start_minimized: boolean;
+  voice_enabled: boolean;
+  wake_word: string;
+  show_on_wake: boolean;
+};
+export type VoiceState = "off" | "idle" | "listening";
 export type DeviceStatus = { code: string; value: unknown };
 export type Device = {
   id: string;
@@ -19,6 +27,9 @@ export const api = {
   listDevices: () => invoke<Device[]>("tuya_list_devices"),
   sendCommand: (deviceId: string, code: string, value: unknown) =>
     invoke<void>("tuya_send_command", { deviceId, code, value }),
+  voiceStatus: () => invoke<{ installed: boolean; running: boolean }>("voice_status"),
+  voiceInstall: () => invoke<void>("voice_install"),
+  voiceListenNow: () => invoke<void>("voice_listen_now"),
 };
 
 export const REGIONS: Record<string, string> = {

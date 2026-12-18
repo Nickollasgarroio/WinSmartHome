@@ -7,6 +7,8 @@ Assistente de casa inteligente para desktop (Windows primeiro, depois macOS e Li
 - Atalho global configurável (padrão `Ctrl+Shift+Space`) para abrir o assistente
 - Integração direta com a **Tuya Cloud** (lista dispositivos, liga/desliga, cortinas)
 - Comandos em português: "acenda as luzes da sala", "desligue a tomada do quarto", "apague todas as luzes"
+- **Voz offline** (Vosk): palavra-chave configurável (padrão "assistente") + comando. Ex: *"assistente, apague a luz do quarto"*.
+  O motor e o modelo pt-BR (~40 MB) são baixados pelo app em Configurações → Voz e ficam em `%APPDATA%\com.winsmarthome.app\voice`
 
 ## Configurar a Tuya
 1. Crie uma conta em https://platform.tuya.com → **Cloud → Development → Create Cloud Project** (data center: *Western America* para o Brasil).
@@ -24,6 +26,7 @@ npm run tauri build    # gera instalador (.msi / .exe)
 Configuração salva em `%APPDATA%\com.winsmarthome.app\config.json`.
 
 ## Próximos passos
-- Reconhecimento de voz local (Vosk/Whisper) + palavra-chave
+- Seleção de microfone e sensibilidade
+- Brilho/cor por voz ("luz da sala em 50%")
 - Alexa / Google como integrações opcionais
 - Guardar o secret no Cofre de Credenciais do Windows

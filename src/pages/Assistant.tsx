@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
 import { Orb } from "../components/Orb";
-import { api, Device } from "../lib/api";
+import { api, Device, VoiceState } from "../lib/api";
 import { parseCommand } from "../lib/commands";
 
-type Props = { devices: Device[]; ensureDevices: () => Promise<Device[]>; focusSignal: number; onChanged: () => void };
+type Props = {
+  ensureDevices: () => Promise<Device[]>;
+  focusSignal: number;
+  onChanged: () => void;
+  voiceState: VoiceState;
+  partial: string;
+  voiceCommand: { id: number; text: string } | null;
+  onVoiceConsumed: () => void;
+};
 
-export function Assistant({ ensureDevices, focusSignal, onChanged }: Props) {
+export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, onVoiceConsumed }: Props) {
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("Como posso ajudar?");
-  const [status, setStatus] = useState("Digite um comando ou use o atalho");
+  const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listening = voiceState === "listening";
 
   useEffect(() => {
     if (focusSignal) {
@@ -21,9 +30,16 @@ export function Assistant({ ensureDevices, focusSignal, onChanged }: Props) {
     }
   }, [focusSignal]);
 
+  useEffect(() => {
+    if (voiceCommand) {
+      onVoiceConsumed();
+      run(voiceCommand.text);
+    }
+  }, [voiceCommand]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function run(cmd: string) {
     if (!cmd.trim()) return;
-    setTranscript(cmd);
+    setTranscript(cmd.charAt(0).toUpperCase() + cmd.slice(1));
     setText("");
     setBusy(true);
     setStatus("Processando…");
@@ -46,11 +62,14 @@ export function Assistant({ ensureDevices, focusSignal, onChanged }: Props) {
     }
   }
 
+  const idleHint =
+    voiceState === "off" ? "Voz desligada — digite um comando ou ative a voz em Configurações" : "Diga a palavra-chave ou clique no microfone";
+
   return (
     <section className="assistant">
-      <Orb active={busy || typing} />
-      <h2 className="transcript">{transcript}</h2>
-      <p className="status">{status}</p>
+      <Orb active={busy || typing || listening} />
+      <h2 className="transcript">{listening ? partial || "…" : transcript}</h2>
+      <p className="status">{listening ? "Ouvindo…" : status || idleHint}</p>
 
       {typing && (
         <form className="cmd-input" onSubmit={(e) => { e.preventDefault(); run(text); }}>
@@ -59,10 +78,11 @@ export function Assistant({ ensureDevices, focusSignal, onChanged }: Props) {
       )}
 
       <div className="controls">
-        <button className="ctl primary" title="Comando de voz (em breve)" onClick={() => setStatus("Reconhecimento de voz chega na próxima etapa — por enquanto use o teclado.")}>
+        <button className={`ctl primary ${listening ? "pulse" : ""}`} title="Falar um comando"
+          onClick={() => api.voiceListenNow().catch((e) => setStatus(String(e)))}>
           <Mic size={24} />
         </button>
-        <button className="ctl" title="Parar" onClick={() => { setTyping(false); setText(""); setStatus("Pronto"); }}>
+        <button className="ctl" title="Parar" onClick={() => { setTyping(false); setText(""); setStatus(""); }}>
           <Square size={18} fill="currentColor" />
         </button>
         <button className={`ctl ${typing ? "on" : ""}`} title="Digitar comando" onClick={() => { setTyping((t) => !t); setTimeout(() => inputRef.current?.focus(), 50); }}>
