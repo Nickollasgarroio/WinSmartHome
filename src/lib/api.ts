@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type TuyaConfig = { access_id: string; access_secret: string; region: string };
+export type LgConfig = { token: string; country: string; client_id: string };
 export type AppConfig = {
   tuya: TuyaConfig;
+  lg: LgConfig;
   hotkey: string;
   start_minimized: boolean;
   voice_enabled: boolean;
@@ -74,6 +76,7 @@ export const REGIONS: Record<string, string> = {
 export const CATEGORY_LABELS: Record<string, string> = {
   dj: "Lâmpada", dd: "Fita LED", fwd: "Luz ambiente", xdd: "Plafon", dc: "Cordão de luz",
   kg: "Interruptor", tgkg: "Dimmer", tgq: "Dimmer", cz: "Tomada", pc: "Régua",
+  lg: "Aparelho LG", kj: "Purificador", cs: "Desumidificador", jsq: "Umidificador", sd: "Robô aspirador",
   cl: "Cortina", clkg: "Cortina", fs: "Ventilador", kt: "Ar-condicionado", wk: "Termostato",
   sp: "Câmera", ms: "Fechadura", mcs: "Sensor de porta", pir: "Sensor de presença",
   wsdcg: "Sensor de temperatura", infrared_ac: "Ar (IR)", wnykq: "Controle IR",
@@ -99,3 +102,12 @@ export function iconUrl(d: Device) {
 export const LANGUAGES: Record<string, string> = {
   pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", de: "Alemão", it: "Italiano", auto: "Detectar automaticamente",
 };
+
+/** Nomes amigáveis para valores de modo/vento vindos das marcas (LG, Tuya…). */
+export const MODE_LABELS: Record<string, string> = {
+  COOL: "Frio", HEAT: "Quente", AIR_DRY: "Seco", FAN: "Ventilar", AUTO: "Auto", AI: "IA", ENERGY_SAVING: "Economia",
+  AIR_CLEAN: "Purificar", cold: "Frio", hot: "Quente", wet: "Seco", wind: "Ventilar", auto: "Auto",
+  LOW: "Baixo", MID: "Médio", HIGH: "Alto", SLOW: "Lento", POWER: "Turbo", NATURE: "Natural", LOW_MID: "Baixo/Médio", MID_HIGH: "Médio/Alto",
+  low: "Baixo", middle: "Médio", high: "Alto",
+};
+export const modeLabel = (v: string) => MODE_LABELS[v] ?? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase().replace(/_/g, " ");

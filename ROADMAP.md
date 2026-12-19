@@ -13,6 +13,15 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [ ] Ar-condicionado / termostato ("ar em 22 graus")
 - [ ] Cortina em % ("abre a cortina pela metade")
 
+## Fase 1.5: Outras marcas (conectores)
+- [x] LG ThinQ (token pessoal): ar-condicionado com liga/desliga, temperatura, modo e vento
+- [ ] Samsung SmartThings
+- [ ] Google (Assistant SDK, comandos em texto)
+- [ ] Philips Hue, TP-Link Tapo/Kasa, Sonoff/eWeLink (rede local)
+- [ ] Xiaomi, Govee, Shelly, Yeelight, Wiz
+- [ ] Home Assistant como ponte opcional
+- [ ] Matter
+
 ## Fase 2: Onboarding e assistente
 - [ ] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
 - [ ] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável

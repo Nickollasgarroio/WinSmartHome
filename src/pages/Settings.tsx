@@ -4,9 +4,13 @@ import { listen } from "@tauri-apps/api/event";
 import { api, AppConfig, InstallProgress, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
 
 type Tab = "voice" | "tuya" | "general";
+const LG_COUNTRIES: Record<string, string> = {
+  BR: "Brasil", PT: "Portugal", US: "Estados Unidos", AR: "Argentina", CL: "Chile", CO: "Colômbia", MX: "México", PE: "Peru",
+  UY: "Uruguai", PY: "Paraguai", CA: "Canadá", ES: "Espanha", FR: "França", DE: "Alemanha", IT: "Itália", GB: "Reino Unido",
+};
 const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
   { id: "voice", label: "Voz", icon: Mic },
-  { id: "tuya", label: "Tuya", icon: Cpu },
+  { id: "tuya", label: "Contas", icon: Cpu },
   { id: "general", label: "Geral", icon: Settings2 },
 ];
 
@@ -171,6 +175,7 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
       )}
 
       {tab === "tuya" && (
+        <>
         <div className="panel">
           <h3>Tuya Cloud</h3>
           <p className="hint">
@@ -186,6 +191,22 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
             </select>
           </label>
         </div>
+        <div className="panel">
+          <h3>LG ThinQ</h3>
+          <p className="hint">
+            Para ar-condicionado e outros aparelhos LG cadastrados no app <b>LG ThinQ</b>. Entre em{" "}
+            <a href="https://connect-pat.lgthinq.com" target="_blank">connect-pat.lgthinq.com <ExternalLink size={12} /></a> com a sua conta LG,
+            clique em <b>Create new token</b>, marque todas as permissões e cole o token aqui.
+          </p>
+          <label>Token pessoal (PAT)<input type="password" value={cfg.lg.token} onChange={(e) => setCfg({ ...cfg, lg: { ...cfg.lg, token: e.target.value.trim() } })} /></label>
+          <label>
+            País da conta LG
+            <select value={cfg.lg.country || "BR"} onChange={(e) => setCfg({ ...cfg, lg: { ...cfg.lg, country: e.target.value } })}>
+              {Object.entries(LG_COUNTRIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        </div>
+        </>
       )}
 
       {tab === "general" && (

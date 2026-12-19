@@ -1,5 +1,6 @@
 mod config;
 mod downloads;
+mod lg;
 mod log;
 mod tuya;
 mod voice;
@@ -25,6 +26,7 @@ struct AppState {
     config: Mutex<AppConfig>,
     path: PathBuf,
     tuya: tuya::TuyaClient,
+    lg: lg::LgClient,
     voice_dir: PathBuf,
     voice: Mutex<Option<voice::VoiceHandle>>,
     hints: Arc<Mutex<String>>,
@@ -240,27 +242,60 @@ fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Res
 }
 
 #[tauri::command]
+/// Lista os aparelhos de todas as contas conectadas (Tuya, LG…). Os comandos `tuya_*`
+/// encaminham para o conector certo pelo prefixo do id (`lg:`).
 async fn tuya_list_devices(state: State<'_, AppState>) -> Result<Vec<tuya::Device>, String> {
-    let cfg = state.config.lock().unwrap().tuya.clone();
-    state.tuya.list_devices(&cfg).await
+    let cfg = state.config.lock().unwrap().clone();
+    let has_tuya = !cfg.tuya.access_id.is_empty();
+    let has_lg = !cfg.lg.token.trim().is_empty();
+    let mut out = Vec::new();
+    let mut errors = Vec::new();
+    if has_tuya || !has_lg {
+        match state.tuya.list_devices(&cfg.tuya).await {
+            Ok(d) => out.extend(d),
+            Err(e) => errors.push(e),
+        }
+    }
+    if has_lg {
+        match state.lg.list_devices(&cfg.lg).await {
+            Ok(d) => out.extend(d),
+            Err(e) => errors.push(e),
+        }
+    }
+    if out.is_empty() && !errors.is_empty() {
+        return Err(errors.join(" | "));
+    }
+    for e in errors {
+        log::warn("app", e);
+    }
+    Ok(out)
 }
 
 #[tauri::command]
 async fn tuya_send_commands(state: State<'_, AppState>, device_id: String, commands: Value) -> Result<(), String> {
-    let cfg = state.config.lock().unwrap().tuya.clone();
-    state.tuya.send_commands(&cfg, &device_id, commands).await
+    let cfg = state.config.lock().unwrap().clone();
+    if lg::is_lg(&device_id) {
+        return state.lg.send_commands(&cfg.lg, &device_id, commands).await;
+    }
+    state.tuya.send_commands(&cfg.tuya, &device_id, commands).await
 }
 
 #[tauri::command]
 async fn tuya_device_spec(state: State<'_, AppState>, device_id: String) -> Result<Value, String> {
-    let cfg = state.config.lock().unwrap().tuya.clone();
-    state.tuya.specification(&cfg, &device_id).await
+    let cfg = state.config.lock().unwrap().clone();
+    if lg::is_lg(&device_id) {
+        return state.lg.specification(&cfg.lg, &device_id).await;
+    }
+    state.tuya.specification(&cfg.tuya, &device_id).await
 }
 
 #[tauri::command]
 async fn tuya_device_status(state: State<'_, AppState>, device_id: String) -> Result<Vec<tuya::DeviceStatus>, String> {
-    let cfg = state.config.lock().unwrap().tuya.clone();
-    state.tuya.status(&cfg, &device_id).await
+    let cfg = state.config.lock().unwrap().clone();
+    if lg::is_lg(&device_id) {
+        return state.lg.status(&cfg.lg, &device_id).await;
+    }
+    state.tuya.status(&cfg.tuya, &device_id).await
 }
 
 #[tauri::command]
@@ -294,8 +329,11 @@ fn open_logs_folder() -> Result<(), String> {
 
 #[tauri::command]
 async fn tuya_send_command(state: State<'_, AppState>, device_id: String, code: String, value: Value) -> Result<(), String> {
-    let cfg = state.config.lock().unwrap().tuya.clone();
-    state.tuya.send_command(&cfg, &device_id, &code, value).await
+    let cfg = state.config.lock().unwrap().clone();
+    if lg::is_lg(&device_id) {
+        return state.lg.send_commands(&cfg.lg, &device_id, serde_json::json!([{ "code": code, "value": value }])).await;
+    }
+    state.tuya.send_command(&cfg.tuya, &device_id, &code, value).await
 }
 
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -351,6 +389,7 @@ pub fn run() {
                 config: Mutex::new(config),
                 path,
                 tuya: tuya::TuyaClient::new(),
+                lg: lg::LgClient::new(),
                 voice_dir,
                 voice: Mutex::new(None),
                 hints: Arc::new(Mutex::new(String::new())),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Pause, Power, Snowflake, Sparkles, Sun, X } from "lucide-react";
-import { api, CATEGORY_LABELS, Device, iconUrl } from "../lib/api";
+import { api, CATEGORY_LABELS, Device, iconUrl, modeLabel } from "../lib/api";
 import { buildCommands, Caps, capsFor, EFFECTS, Intent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 
@@ -38,7 +38,11 @@ export function DevicePanel({ device, onClose, onChange }: { device: Device; onC
     if (!caps) return;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(async () => {
-      const cmds = buildCommands(d, caps, intent);
+      await send(buildCommands(d, caps, intent));
+    }, debounce);
+  }
+
+  async function send(cmds: { code: string; value: unknown }[]) {
       if (!cmds.length) return;
       setBusy(true);
       try {
@@ -52,12 +56,14 @@ export function DevicePanel({ device, onClose, onChange }: { device: Device; onC
         window.setTimeout(() => refreshDevice(nd).then((r) => { setD(r); onChange(r); }), 1500);
       } catch (e) {
         setError(String(e));
-        log("error", "tuya", `${d.name}: ${e}`);
+        log("error", d.id.startsWith("lg:") ? "lg" : "tuya", `${d.name}: ${e}`);
       } finally {
         setBusy(false);
       }
-    }, debounce);
   }
+
+  const cur = (code: string) => d.status.find((s) => s.code === code)?.value;
+  const setEnum = (code: string, value: string) => send([{ code, value }]);
 
   const isLight = !!(caps?.bright || caps?.colour || caps?.temp);
 
@@ -142,7 +148,17 @@ export function DevicePanel({ device, onClose, onChange }: { device: Device; onC
             </div>
             {caps.acMode && (
               <div className="chips">
-                {caps.acMode.options.map((o) => <button key={o} className="chip fx" onClick={() => api.sendCommands(d.id, [{ code: caps.acMode!.code, value: o }])}>{o}</button>)}
+                {caps.acMode.options.map((o) => (
+                  <button key={o} className={`chip fx ${cur(caps.acMode!.code) === o ? "on" : ""}`} onClick={() => setEnum(caps.acMode!.code, o)}>{modeLabel(o)}</button>
+                ))}
+              </div>
+            )}
+            {caps.fan && (
+              <div className="chips">
+                <span className="hint">Vento</span>
+                {caps.fan.options.map((o) => (
+                  <button key={o} className={`chip fx ${cur(caps.fan!.code) === o ? "on" : ""}`} onClick={() => setEnum(caps.fan!.code, o)}>{modeLabel(o)}</button>
+                ))}
               </div>
             )}
           </div>

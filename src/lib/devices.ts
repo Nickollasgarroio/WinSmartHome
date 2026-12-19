@@ -16,6 +16,7 @@ export type Caps = {
   effects: { code: string; options: string[] }[];
   setTemp?: Range; // ar-condicionado / termostato (°C)
   acMode?: { code: string; options: string[] };
+  fan?: { code: string; options: string[] }; // velocidade do vento
   position?: Range; // cortina %
   control?: { code: string; options: string[] };
 };
@@ -99,6 +100,7 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
   if (has("scene_data_v2")) caps.scene = "scene_data_v2";
   if (has("temp_set")) caps.setTemp = range("temp_set", fns.get("temp_set"));
   if (has("mode") && enumOpts("mode").length && !caps.bright) caps.acMode = { code: "mode", options: enumOpts("mode") };
+  if (has("fan_speed_enum") && enumOpts("fan_speed_enum").length) caps.fan = { code: "fan_speed_enum", options: enumOpts("fan_speed_enum") };
   if (has("percent_control")) caps.position = range("percent_control", fns.get("percent_control"));
   if (has("control")) caps.control = { code: "control", options: enumOpts("control") };
   // Efeitos próprios do aparelho (ex: fitas LED com cenas prontas)

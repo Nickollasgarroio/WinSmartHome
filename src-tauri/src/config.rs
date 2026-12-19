@@ -10,6 +10,17 @@ pub struct TuyaConfig {
     pub region: String,
 }
 
+/// LG ThinQ Connect: token pessoal (connect-pat.lgthinq.com) e país da conta.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct LgConfig {
+    pub token: String,
+    /// Código ISO do país, ex: "BR"
+    pub country: String,
+    /// Identificador deste app junto à LG (gerado uma vez)
+    pub client_id: String,
+}
+
 /// Cômodo/grupo criado pelo usuário.
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
 #[serde(default)]
@@ -24,6 +35,7 @@ pub struct Room {
 #[serde(default)]
 pub struct AppConfig {
     pub tuya: TuyaConfig,
+    pub lg: LgConfig,
     pub hotkey: String,
     pub start_minimized: bool,
     pub voice_enabled: bool,
@@ -44,6 +56,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             tuya: TuyaConfig { region: "us".into(), ..Default::default() },
+            lg: LgConfig { country: "BR".into(), ..Default::default() },
             hotkey: "CommandOrControl+Shift+Space".into(),
             start_minimized: true,
             voice_enabled: true,
@@ -62,8 +75,22 @@ impl AppConfig {
     pub fn load(path: &Path) -> Self {
         std::fs::read_to_string(path)
             .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
+            .and_then(|s| serde_json::from_str::<Self>(&s).ok())
+            .map(|mut c| {
+                if c.lg.country.is_empty() {
+                    c.lg.country = "BR".into();
+                }
+                c
+            })
             .unwrap_or_default()
+            .with_client_id()
+    }
+
+    fn with_client_id(mut self) -> Self {
+        if self.lg.client_id.is_empty() {
+            self.lg.client_id = format!("winsmarthome-{}", uuid::Uuid::new_v4().simple());
+        }
+        self
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
