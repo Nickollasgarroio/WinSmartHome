@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
 import { emit } from "@tauri-apps/api/event";
 import { Orb } from "../components/Orb";
-import { api, Device, InstallProgress, VoiceState } from "../lib/api";
+import { api, Device, InstallProgress, Room, VoiceState } from "../lib/api";
 import { parseCommand } from "../lib/commands";
+import { capsFor, executeIntent, refreshDevice, stateOf } from "../lib/devices";
+import { log } from "../lib/logger";
 
 type Props = {
+  rooms: Room[];
   ensureDevices: () => Promise<Device[]>;
   focusSignal: number;
   onChanged: () => void;
@@ -17,7 +20,7 @@ type Props = {
   onVoiceConsumed: () => void;
 };
 
-export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, voiceError, install, onVoiceConsumed }: Props) {
+export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, voiceError, install, onVoiceConsumed }: Props) {
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("Como posso ajudar?");
   const [status, setStatus] = useState("");
@@ -59,15 +62,29 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
     setStatus("Processando…");
     try {
       const devices = await ensureDevices();
-      const res = parseCommand(cmd, devices);
+      const res = parseCommand(cmd, devices, rooms);
       if ("error" in res) {
+        log("warn", "comando", `"${cmd}" → ${res.error}`);
         finish(res.error);
         return;
       }
+      if (res.kind === "query") {
+        const answers = await Promise.all(
+          res.targets.map(async (d) => {
+            const fresh = await refreshDevice(d);
+            const st = stateOf(fresh, await capsFor(fresh));
+            if (!fresh.online) return `${d.name} está offline`;
+            const extra = [st.brightness !== undefined && st.on ? `${st.brightness}%` : "", st.temperature !== undefined ? `${st.temperature} °C` : "", st.position !== undefined ? `${st.position}% aberta` : ""].filter(Boolean).join(", ");
+            return `${d.name} está ${st.on === undefined ? "disponível" : st.on ? "ligado" : "desligado"}${extra ? ` (${extra})` : ""}`;
+          }),
+        );
+        finish(answers.join(" · "));
+        return;
+      }
       setStatus(res.summary);
-      const results = await Promise.allSettled(res.actions.map((a) => api.sendCommand(a.device.id, a.code, a.value)));
-      const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-      finish(failed.length ? `Falhou: ${String(failed[0].reason)}` : `✓ ${res.summary.replace(/^Ligando/, "Ligado").replace(/^Desligando/, "Desligado")}`);
+      log("info", "comando", `"${cmd}" → ${JSON.stringify(res.intent)} em ${res.targets.map((d) => d.name).join(", ")}`);
+      const { failed } = await executeIntent(res.targets, res.intent);
+      finish(failed.length ? `Falhou em ${failed.map((f) => f.d.name).join(", ")}: ${failed[0].error}` : `✓ ${res.summary}`);
       onChanged();
     } catch (e) {
       finish(String(e));
@@ -77,7 +94,7 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
   }
 
   const idleHint =
-    voiceState === "off" ? "Voz desligada — digite um comando ou ative a voz em Configurações" : "Diga a palavra-chave ou clique no microfone";
+    voiceState === "off" ? "Voz desligada. Digite um comando ou ative a voz em Configurações" : "Diga a palavra-chave ou clique no microfone";
 
   return (
     <section className="assistant">
@@ -87,7 +104,7 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
           <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>
         </div>
       )}
-      <Orb active={busy || typing || listening || transcribing} />
+      <Orb active={busy || typing || listening || transcribing} size="min(440px, 52vh, 46vw)" />
       <h2 className="transcript">{listening ? partial || "…" : transcript}</h2>
       <p className="status">{listening ? "Ouvindo…" : transcribing ? "Entendendo…" : status || idleHint}</p>
 

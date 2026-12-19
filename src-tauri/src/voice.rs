@@ -5,7 +5,7 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
 use std::ffi::{c_char, c_float, c_int, c_void, CStr, CString};
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -15,11 +15,6 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
-const VOSK_LIB_URL: &str = "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip";
-const VOSK_MODEL_URL: &str = "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip";
-/// A release "latest" às vezes vem sem binários; os builds ficam nas releases bNNNN.
-const WHISPER_RELEASES_API: &str = "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=20";
-const WHISPER_MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
 
 const VOSK_COMMAND_TIMEOUT: Duration = Duration::from_secs(8);
 const SILENCE_END: Duration = Duration::from_millis(900);
@@ -136,7 +131,7 @@ impl Vosk {
             let mpath = CString::new(model_dir(base).to_string_lossy().as_bytes()).unwrap();
             let model = model_new(mpath.as_ptr());
             if model.is_null() {
-                return Err("Modelo de voz inválido — reinstale em Configurações.".into());
+                return Err("Modelo de voz inválido, reinstale em Configurações.".into());
             }
             let rec = rec_new(model, sample_rate);
             if rec.is_null() {
@@ -425,7 +420,7 @@ fn open_mic(base: &Path) -> Result<Setup, String> {
     let ch = cfg.channels() as usize;
     let rate = cfg.sample_rate();
     let (tx, rx) = mpsc::channel::<Vec<i16>>();
-    let err = |e| eprintln!("microfone: {e}");
+    let err = |e| crate::log::error("voz", format!("Microfone: {e}"));
     let stream = match cfg.sample_format() {
         cpal::SampleFormat::F32 => dev.build_input_stream(
             cfg.config(),
@@ -467,7 +462,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         };
         // O Whisper carrega o modelo em segundo plano enquanto o app fica ouvindo.
         let variant = usable_variant(&base, &opts.gpu);
-        let mut whisper = variant.and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| eprintln!("{e}")).ok());
+        let mut whisper = variant.and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| crate::log::error("voz", e)).ok());
+        crate::log::info("voz", format!("Microfone aberto ({rate} Hz). Whisper: {}", variant.unwrap_or("não instalado")));
         // Com GPU o Whisper também procura a palavra-chave em cada frase falada: reconhece
         // palavras que o Vosk (só português) não conhece, como "Windows" ou "Jarvis".
         let whisper_wake = whisper.is_some() && variant == Some("cuda");
@@ -483,6 +479,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
 
         while !s2.load(Ordering::SeqCst) {
             if l2.swap(false, Ordering::SeqCst) {
+                crate::log::debug("voz", "Escuta manual (botão do microfone)");
                 vosk.reset();
                 mode = if whisper.is_some() { fresh_record(false, Vec::new()) } else { Mode::VoskCommand(Instant::now()) };
                 emit_state(&app, "listening");
@@ -506,10 +503,12 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                         }
                         let fin = vosk.feed(&samples, &mut partial);
                         if let Some(f) = fin.as_ref().filter(|f| !f.is_empty()) {
+                            crate::log::debug("voz", format!("Vosk ouviu: \"{f}\""));
                             let _ = app.emit("voice-heard", f);
                         }
                         let heard = fin.clone().unwrap_or_else(|| partial.clone());
                         if heard != last_partial && after_wake(&heard, &wakes).is_some() {
+                            crate::log::info("voz", format!("Palavra-chave detectada (Vosk): \"{heard}\""));
                             on_wake(&app);
                             emit_state(&app, "listening");
                             if whisper.is_some() {
@@ -520,6 +519,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                                 if cmd.is_empty() {
                                     mode = Mode::VoskCommand(Instant::now());
                                 } else {
+                                    crate::log::info("voz", format!("Comando: \"{cmd}\""));
                                     let _ = app.emit("voice-command", cmd);
                                     emit_state(&app, "idle");
                                 }
@@ -536,7 +536,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                         Some(t) if !t.is_empty() => {
                             let cmd = after_wake(&t, &wakes).unwrap_or(t);
                             if !cmd.is_empty() {
-                                let _ = app.emit("voice-command", cmd);
+                                crate::log::info("voz", format!("Comando: \"{cmd}\""));
+                                    let _ = app.emit("voice-command", cmd);
                                 mode = Mode::Wake;
                                 emit_state(&app, "idle");
                             }
@@ -585,7 +586,12 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                     if check_wake {
                         // Frase comum: só vira comando se o Whisper ouvir uma palavra-chave
                         let prompt = format!("{}.", opts.wake_words.join(", "));
-                        let text = whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt).unwrap_or_default();
+                        let t0 = Instant::now();
+                        let text = match whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt) {
+                            Ok(t) => t,
+                            Err(e) => { crate::log::error("voz", e); String::new() }
+                        };
+                        crate::log::debug("voz", format!("Whisper (palavra-chave, {} ms): \"{text}\"", t0.elapsed().as_millis()));
                         while rx.try_recv().is_ok() {}
                         vosk.reset();
                         partial.clear();
@@ -597,7 +603,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                                 emit_state(&app, "listening");
                             } else {
                                 emit_state(&app, "listening");
-                                let _ = app.emit("voice-command", cmd);
+                                crate::log::info("voz", format!("Comando: \"{cmd}\""));
+                                    let _ = app.emit("voice-command", cmd);
                                 emit_state(&app, "idle");
                             }
                         }
@@ -610,7 +617,12 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                     }
                     emit_state(&app, "transcribing");
                     let prompt = opts.hints.lock().unwrap().clone();
+                    let t0 = Instant::now();
                     let result = whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt);
+                    match &result {
+                        Ok(t) => crate::log::info("voz", format!("Whisper transcreveu em {} ms: \"{t}\"", t0.elapsed().as_millis())),
+                        Err(e) => crate::log::error("voz", e.clone()),
+                    }
                     while rx.try_recv().is_ok() {} // descarta o áudio acumulado durante a transcrição
                     vosk.reset();
                     partial.clear();
@@ -619,7 +631,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                         Ok(text) => {
                             let cmd = after_wake(&text, &wakes).unwrap_or(text);
                             if !cmd.is_empty() {
-                                let _ = app.emit("voice-command", cmd);
+                                crate::log::info("voz", format!("Comando: \"{cmd}\""));
+                                    let _ = app.emit("voice-command", cmd);
                                 emit_state(&app, "idle");
                             } else if from_wake {
                                 // Só a palavra-chave: espera o comando
@@ -649,43 +662,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
     }
 }
 
-// ---------- Instalação ----------
-fn progress(app: &AppHandle, stage: &str, pct: u64) {
-    let _ = app.emit("voice-install", serde_json::json!({ "stage": stage, "pct": pct }));
-}
-
-async fn download_with<F: FnMut(&[u8]) -> Result<(), String>>(app: &AppHandle, http: &reqwest::Client, url: &str, stage: &str, mut sink: F) -> Result<(), String> {
-    let mut res = http.get(url).send().await.map_err(|e| format!("Falha no download: {e}"))?;
-    if !res.status().is_success() {
-        return Err(format!("Falha no download ({}): {url}", res.status()));
-    }
-    let total = res.content_length().unwrap_or(0);
-    let (mut got, mut last) = (0u64, u64::MAX);
-    while let Some(chunk) = res.chunk().await.map_err(|e| format!("Falha no download: {e}"))? {
-        sink(&chunk)?;
-        got += chunk.len() as u64;
-        let pct = if total > 0 { got * 100 / total } else { 0 };
-        if pct != last {
-            last = pct;
-            progress(app, stage, pct);
-        }
-    }
-    Ok(())
-}
-
-async fn download(app: &AppHandle, http: &reqwest::Client, url: &str, stage: &str) -> Result<Vec<u8>, String> {
-    let mut buf = Vec::new();
-    download_with(app, http, url, stage, |c| { buf.extend_from_slice(c); Ok(()) }).await?;
-    Ok(buf)
-}
-
-async fn download_to_file(app: &AppHandle, http: &reqwest::Client, url: &str, dest: &Path, stage: &str) -> Result<(), String> {
-    let tmp = dest.with_extension("part");
-    let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    download_with(app, http, url, stage, |c| f.write_all(c).map_err(|e| e.to_string())).await?;
-    drop(f);
-    std::fs::rename(&tmp, dest).map_err(|e| e.to_string())
-}
+// ---------- Instalação (fontes em downloads.json) ----------
+use crate::downloads;
 
 /// Extrai o zip removendo a pasta raiz. `flat` = só arquivos, sem subpastas.
 fn extract(bytes: &[u8], dest: &Path, flat: bool) -> Result<(), String> {
@@ -709,65 +687,39 @@ fn extract(bytes: &[u8], dest: &Path, flat: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder().user_agent("WinSmartHome").build().map_err(|e| e.to_string())
-}
-
-/// Vosk: motor + modelo pt pequeno (~40 MB) — usado para a palavra-chave.
+/// Vosk: motor + modelo pt pequeno (~40 MB), usado para a palavra-chave.
 pub async fn install(app: &AppHandle, base: &Path) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Instalação automática disponível só no Windows por enquanto.".into());
     }
-    let http = http_client()?;
-    let lib = download(app, &http, VOSK_LIB_URL, "Motor de voz").await?;
+    let lib = downloads::bytes(app, "vosk_lib_windows", "Motor de voz").await?;
     extract(&lib, &lib_dir(base), true)?;
-    let model = download(app, &http, VOSK_MODEL_URL, "Modelo de palavra-chave").await?;
+    let model = downloads::bytes(app, "vosk_model_pt", "Modelo de palavra-chave").await?;
     let mdir = model_dir(base);
     let _ = std::fs::remove_dir_all(&mdir);
     extract(&model, &mdir, false)?;
     std::fs::write(mdir.join(".ok"), "").map_err(|e| e.to_string())?;
-    progress(app, "Concluído", 100);
+    downloads::progress(app, "Concluído", 100);
     Ok(())
 }
 
-/// Whisper: whisper-server (build mais recente do whisper.cpp) + large-v3-turbo q5_0 (~550 MB).
+/// Whisper: whisper-server + large-v3-turbo q5_0 (~550 MB).
 /// `variant` "cuda" baixa o pacote com CUDA 12 (~700 MB, já inclui as DLLs do CUDA).
 pub async fn install_whisper(app: &AppHandle, base: &Path, variant: &str) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Instalação automática disponível só no Windows por enquanto.".into());
     }
-    let http = http_client()?;
     let dir = whisper_bin_dir(base, variant);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(dir.join(".ok"));
 
-    progress(app, "Procurando versão do Whisper", 0);
-    let releases: serde_json::Value = http
-        .get(WHISPER_RELEASES_API)
-        .send()
-        .await
-        .map_err(|e| format!("GitHub: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("GitHub: {e}"))?;
-    let wanted = |n: &str| {
-        if variant == "cuda" {
-            n.ends_with("x64.zip") && (n.contains("cuda-12") || n.contains("cublas-12"))
-        } else {
-            n == "whisper-bin-x64.zip"
-        }
+    let (key, stage) = if variant == "cuda" {
+        ("whisper_bin_cuda_windows", "Motor Whisper (placa de vídeo)")
+    } else {
+        ("whisper_bin_cpu_windows", "Motor Whisper")
     };
-    let url = releases
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|r| r["assets"].as_array().cloned().unwrap_or_default())
-        .find(|a| wanted(a["name"].as_str().unwrap_or_default()))
-        .and_then(|a| a["browser_download_url"].as_str().map(String::from))
-        .ok_or("Não encontrei o pacote do Whisper para Windows no GitHub.")?;
-
-    let stage = if variant == "cuda" { "Motor Whisper (placa de vídeo)" } else { "Motor Whisper" };
-    let zip = download(app, &http, &url, stage).await?;
+    downloads::progress(app, "Procurando versão do Whisper", 0);
+    let zip = downloads::bytes(app, key, stage).await?;
     extract(&zip, &dir, true)?;
     drop(zip);
     if !dir.join(WHISPER_SERVER).exists() {
@@ -775,9 +727,9 @@ pub async fn install_whisper(app: &AppHandle, base: &Path, variant: &str) -> Res
     }
     let model = whisper_dir(base).join("model.bin");
     if !model.exists() {
-        download_to_file(app, &http, WHISPER_MODEL_URL, &model, "Modelo Whisper turbo").await?;
+        downloads::to_file(app, "whisper_model_turbo", &model, "Modelo Whisper turbo").await?;
     }
     std::fs::write(dir.join(".ok"), "").map_err(|e| e.to_string())?;
-    progress(app, "Concluído", 100);
+    downloads::progress(app, "Concluído", 100);
     Ok(())
 }

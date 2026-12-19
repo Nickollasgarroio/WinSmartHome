@@ -5,9 +5,13 @@ import { TitleBar } from "./components/TitleBar";
 import { Assistant } from "./pages/Assistant";
 import { Devices } from "./pages/Devices";
 import { Settings } from "./pages/Settings";
-import { api, Device, InstallProgress, VoiceState } from "./lib/api";
+import { Home } from "./pages/Home";
+import { Console } from "./pages/Console";
+import { DevicePanel } from "./components/DevicePanel";
+import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
+import { log } from "./lib/logger";
 
-const TITLES: Record<Page, string> = { assistant: "Assistente", devices: "Dispositivos Tuya", settings: "Configurações" };
+const TITLES: Record<Page, string> = { assistant: "Assistente", home: "Casa", devices: "Dispositivos", console: "Console", settings: "Configurações" };
 
 export default function App() {
   const [page, setPage] = useState<Page>("assistant");
@@ -17,6 +21,24 @@ export default function App() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const devicesRef = useRef<Device[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const roomsRef = useRef<Room[]>([]);
+  const [panel, setPanel] = useState<Device | null>(null);
+
+  useEffect(() => {
+    api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); });
+  }, []);
+
+  const saveRooms = useCallback(async (r: Room[]) => {
+    roomsRef.current = r;
+    setRooms(r);
+    try {
+      const cfg = await api.getConfig();
+      await api.saveConfig({ ...cfg, rooms: r });
+    } catch (e) {
+      log("error", "app", `Falha ao salvar cômodos: ${e}`);
+    }
+  }, []);
   const [voiceState, setVoiceState] = useState<VoiceState>("off");
   const [partial, setPartial] = useState("");
   const [install, setInstall] = useState<InstallProgress | null>(null);
@@ -33,6 +55,7 @@ export default function App() {
       api.voiceSetHints(`Acenda, apague, ligue, desligue, abra, feche. ${d.map((x) => x.name).join(", ")}.`).catch(() => {});
       setError(null);
       setConnected(true);
+      log("info", "tuya", `${d.length} dispositivos carregados (${d.filter((x) => x.online).length} online)`);
       return d;
     } catch (e) {
       setError(String(e));
@@ -80,10 +103,13 @@ export default function App() {
       <main>
         <TitleBar title={TITLES[page]} />
         <div className="content">
-          {page === "assistant" && <Assistant ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
+          {page === "assistant" && <Assistant rooms={rooms} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
-          {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} />}
-          {page === "settings" && <Settings install={install} onSaved={() => load().catch(() => {})} />}
+          {page === "home" && <Home devices={devices} rooms={rooms} saveRooms={saveRooms} openDevice={setPanel} reload={() => load().catch(() => {})} />}
+          {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} openDevice={setPanel} />}
+          {page === "console" && <Console />}
+          {page === "settings" && <Settings install={install} onSaved={() => { load().catch(() => {}); api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); }); }} />}
+          {panel && <DevicePanel device={panel} onClose={() => setPanel(null)} onChange={(nd) => update(devicesRef.current.map((x) => (x.id === nd.id ? nd : x)))} />}
         </div>
       </main>
     </div>

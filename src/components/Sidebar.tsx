@@ -1,12 +1,14 @@
-import { Cpu, Mic, Settings } from "lucide-react";
+import { Cpu, Home, Mic, Settings, Terminal } from "lucide-react";
 import logo from "../logo.png";
 
-export type Page = "assistant" | "devices" | "settings";
+export type Page = "assistant" | "home" | "devices" | "console" | "settings";
 
 const ITEMS: { id: Page; label: string; icon: typeof Mic }[] = [
   { id: "assistant", label: "Assistente", icon: Mic },
-  { id: "devices", label: "Dispositivos Tuya", icon: Cpu },
+  { id: "home", label: "Casa", icon: Home },
+  { id: "devices", label: "Dispositivos", icon: Cpu },
   { id: "settings", label: "Configurações", icon: Settings },
+  { id: "console", label: "Console", icon: Terminal },
 ];
 
 export function Sidebar({ page, onChange, connected }: { page: Page; onChange: (p: Page) => void; connected: boolean | null }) {
@@ -18,15 +20,15 @@ export function Sidebar({ page, onChange, connected }: { page: Page; onChange: (
       </div>
       <nav>
         {ITEMS.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={page === id ? "active" : ""} onClick={() => onChange(id)}>
+          <button key={id} className={page === id ? "active" : ""} onClick={() => onChange(id)} title={label}>
             <Icon size={20} strokeWidth={1.7} />
-            {label}
+            <span className="nav-label">{label}</span>
           </button>
         ))}
       </nav>
       <div className={`conn ${connected ? "ok" : connected === false ? "err" : ""}`}>
         <i />
-        {connected ? "Conectado" : connected === false ? "Tuya desconectada" : "Verificando…"}
+        <span>{connected ? "Conectado" : connected === false ? "Tuya desconectada" : "Verificando…"}</span>
       </div>
     </aside>
   );

@@ -92,11 +92,15 @@ impl TuyaClient {
         let res: Value = req
             .send()
             .await
-            .map_err(|e| format!("Sem conexão com a Tuya: {e}"))?
+            .map_err(|e| {
+                crate::log::error("tuya", format!("Sem conexão: {e}"));
+                format!("Sem conexão com a Tuya: {e}")
+            })?
             .json()
             .await
             .map_err(|e| format!("Resposta inválida da Tuya: {e}"))?;
         if res["success"].as_bool() != Some(true) {
+            crate::log::error("tuya", format!("{url} → {} (código {})", res["msg"].as_str().unwrap_or("erro"), res["code"]));
             return Err(format!("Tuya: {} (código {})", res["msg"].as_str().unwrap_or("erro"), res["code"]));
         }
         Ok(res["result"].clone())
@@ -159,8 +163,38 @@ impl TuyaClient {
     }
 
     pub async fn send_command(&self, cfg: &TuyaConfig, device_id: &str, code: &str, value: Value) -> Result<(), String> {
-        let body = json!({ "commands": [{ "code": code, "value": value }] });
+        self.send_commands(cfg, device_id, json!([{ "code": code, "value": value }])).await
+    }
+
+    /// Vários comandos de uma vez: `[{code, value}, ...]`.
+    pub async fn send_commands(&self, cfg: &TuyaConfig, device_id: &str, commands: Value) -> Result<(), String> {
+        crate::log::debug("tuya", format!("{device_id} ← {commands}"));
+        let body = json!({ "commands": commands });
         self.call(cfg, Method::POST, &format!("/v1.0/iot-03/devices/{device_id}/commands"), Some(&body)).await?;
         Ok(())
+    }
+
+    /// Funções suportadas pelo aparelho, com faixas/opções já em JSON:
+    /// `[{code, type: "Boolean"|"Integer"|"Enum"|"Json"|..., values: {min,max,scale,step,unit} | {range:[..]} }]`.
+    pub async fn specification(&self, cfg: &TuyaConfig, device_id: &str) -> Result<Value, String> {
+        let r = self.call(cfg, Method::GET, &format!("/v1.0/iot-03/devices/{device_id}/specification"), None).await?;
+        let fix = |list: &Value| -> Vec<Value> {
+            list.as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|mut f| {
+                    let parsed = f["values"].as_str().and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(json!({}));
+                    f["values"] = parsed;
+                    f
+                })
+                .collect()
+        };
+        Ok(json!({ "category": r["category"], "functions": fix(&r["functions"]), "status": fix(&r["status"]) }))
+    }
+
+    pub async fn status(&self, cfg: &TuyaConfig, device_id: &str) -> Result<Vec<DeviceStatus>, String> {
+        let r = self.call(cfg, Method::GET, &format!("/v1.0/iot-03/devices/{device_id}/status"), None).await?;
+        Ok(serde_json::from_value(r).unwrap_or_default())
     }
 }

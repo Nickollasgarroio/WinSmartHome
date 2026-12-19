@@ -1,0 +1,27 @@
+{
+  "_doc": "Fontes de download do WinSmartHome. O app embute este arquivo e, ao instalar algo, tenta baixar a versão mais nova dele de 'update_urls', corrigir um link aqui no repositório corrige os apps já instalados. Cada item tem fontes tentadas em ordem: {url} direto ou {github, pattern} (procura nas releases um arquivo que case com o padrão; * = qualquer texto).",
+  "version": 1,
+  "update_urls": [],
+  "assets": {
+    "vosk_lib_windows": [
+      { "github": "alphacep/vosk-api", "pattern": "vosk-win64-*.zip" },
+      { "url": "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip" }
+    ],
+    "vosk_model_pt": [
+      { "url": "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip" },
+      { "url": "https://huggingface.co/alphacep/vosk-model-small-pt/resolve/main/vosk-model-small-pt-0.3.zip" }
+    ],
+    "whisper_bin_cpu_windows": [
+      { "github": "ggml-org/whisper.cpp", "pattern": "whisper-bin-x64.zip" },
+      { "github": "ggerganov/whisper.cpp", "pattern": "whisper-bin-x64.zip" }
+    ],
+    "whisper_bin_cuda_windows": [
+      { "github": "ggml-org/whisper.cpp", "pattern": "whisper-*cu*-12*x64.zip" },
+      { "github": "ggerganov/whisper.cpp", "pattern": "whisper-*cu*-12*x64.zip" }
+    ],
+    "whisper_model_turbo": [
+      { "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" },
+      { "url": "https://huggingface.co/ggml-org/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" }
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Cpu, Download, ExternalLink, Keyboard, Mic, Plus, Power, Settings2, X } from "lucide-react";
+import { Check, Cpu, Download, ExternalLink, Keyboard, Mic, Power, Settings2 } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { api, AppConfig, InstallProgress, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
 
@@ -106,8 +106,8 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
               Processamento do Whisper
               <select value={cfg.gpu} onChange={(e) => setCfg({ ...cfg, gpu: e.target.value })}>
                 <option value="auto">Automático ({voice?.cuda_available ? "NVIDIA detectada → placa de vídeo" : "sem NVIDIA → processador"})</option>
-                <option value="cuda" disabled={!voice?.cuda_available}>Placa de vídeo NVIDIA (CUDA) — mais rápido, ~700 MB extra</option>
-                <option value="cpu">Processador (CPU) — ~8 MB extra</option>
+                <option value="cuda" disabled={!voice?.cuda_available}>Placa de vídeo NVIDIA (CUDA), mais rápido, ~700 MB extra</option>
+                <option value="cpu">Processador (CPU), ~8 MB extra</option>
               </select>
             </label>
             <label>
@@ -120,35 +120,33 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
           </div>
 
           <div className="panel">
-            <h3>Palavras-chave</h3>
-            <div className="chips">
-              {cfg.wake_words.map((w) => (
-                <span key={w} className="chip">
-                  {w}
-                  <button onClick={() => setCfg({ ...cfg, wake_words: cfg.wake_words.filter((x) => x !== w) })} aria-label={`Remover ${w}`}><X size={13} /></button>
-                </span>
-              ))}
-            </div>
+            <h3>Palavra-chave</h3>
             <div className="wake-add">
-              <select value="" onChange={(e) => {
-                const w = e.target.value;
-                if (w === "__custom") return setCustom(true);
-                if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
-              }}>
-                <option value="">+ Adicionar palavra-chave…</option>
-                {WAKE_PRESETS.filter((w) => !cfg.wake_words.includes(w)).map((w) => <option key={w} value={w}>{w}</option>)}
-                <option value="__custom">Personalizada…</option>
-              </select>
+              {(() => {
+                const cur = cfg.wake_words[0] || "assistente";
+                const opts = WAKE_PRESETS.includes(cur) ? WAKE_PRESETS : [cur, ...WAKE_PRESETS];
+                return (
+                  <select value={custom ? "__custom" : cur} onChange={(e) => {
+                    const w = e.target.value;
+                    if (w === "__custom") return setCustom(true);
+                    setCustom(false);
+                    setCfg({ ...cfg, wake_words: [w] });
+                  }}>
+                    {opts.map((w) => <option key={w} value={w}>{w}</option>)}
+                    <option value="__custom">Personalizada…</option>
+                  </select>
+                );
+              })()}
               {custom && (
                 <form onSubmit={(e) => {
                   e.preventDefault();
                   const w = newWord.trim().toLowerCase();
-                  if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
+                  if (w) setCfg({ ...cfg, wake_words: [w] });
                   setNewWord("");
                   setCustom(false);
                 }}>
                   <input className="chip-input" autoFocus value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="digite a palavra" />
-                  <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
+                  <button className="chip add" type="submit" aria-label="Usar"><Check size={14} /></button>
                 </form>
               )}
             </div>
@@ -157,11 +155,16 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
                 ? "Com a placa de vídeo, o Whisper confere a palavra-chave: funciona em qualquer idioma (Windows, Jarvis…). "
                 : "Sem placa de vídeo, o detector só conhece português. "}
               Se alguma não dispara, veja como o detector escuta você e adicione essa grafia:
-              <br />Ouvi: <b className="heard">{heard || "—"}</b>
+              <br />Ouvi: <b className="heard">{heard || "nada ainda"}</b>
             </p>
             <label className="check">
               <input type="checkbox" checked={cfg.show_on_wake} onChange={(e) => setCfg({ ...cfg, show_on_wake: e.target.checked })} />
               Mostrar card flutuante quando o app estiver fechado ou minimizado
+            </label>
+            <label className="field">
+              <span>Tempo do card após o comando: <b>{(cfg.card_hold_secs ?? 1).toFixed(1)} s</b></span>
+              <input type="range" min={0} max={5} step={0.5} value={cfg.card_hold_secs ?? 1}
+                onChange={(e) => setCfg({ ...cfg, card_hold_secs: Number(e.target.value) })} />
             </label>
           </div>
         </>

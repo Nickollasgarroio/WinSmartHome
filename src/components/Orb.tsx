@@ -4,7 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 const SIZE = 440;
 
 /** Orbe animado: ondas mais intensas quando `active`. */
-export function Orb({ active, size = SIZE }: { active: boolean; size?: number }) {
+/** `size` em px, ou CSS (ex.: "min(440px, 50vh)") para acompanhar a janela. */
+export function Orb({ active, size = SIZE }: { active: boolean; size?: number | string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;

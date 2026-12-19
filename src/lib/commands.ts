@@ -1,129 +1,219 @@
-import { Device, LIGHT_CATEGORIES, switchCode } from "./api";
-
-export type Action = { device: Device; code: string; value: unknown };
-export type ParseResult = { actions: Action[]; summary: string } | { error: string };
-
-/** Minúsculas, sem acentos (á→a, ö→o, ñ→n…), só letras/números. */
-const norm = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9% ]/g, " ");
-const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+import { Device, LIGHT_CATEGORIES, Room } from "./api";
+import { EFFECTS, Intent } from "./devices";
 
 /**
- * Vocabulário por idioma (pt, en, es, fr, de, it).
- * Verbos: prefixos; `exact` = palavras curtas que só valem inteiras ("on", "an", "aus"…).
+ * Interpretador de comandos em pt, en, es, fr, de e it.
+ * Texto → intenção (o que fazer) + alvos (quais aparelhos). A execução fica em devices.ts.
  */
-const ON_PREFIX = [
-  "acend", "lig", "abr", "ativ", // pt
-  "open", "enabl", "activat", "start", // en
-  "enciend", "encend", "prend", "activ", // es
-  "allum", "ouvr", // fr
-  "einschalt", "anschalt", "offn", "aktivier", // de
-  "accend", "apri", "attiv", // it
-];
+export type Parsed =
+  | { kind: "action"; intent: Intent; targets: Device[]; summary: string }
+  | { kind: "query"; targets: Device[] }
+  | { error: string };
+
+/** Minúsculas, sem acentos (á→a, ö→o, ñ→n…). Mantém números, % e ?. */
+export const norm = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9%?,. ]/g, " ");
+const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+const words = (s: string) => norm(s).replace(/[?,.]/g, " ").split(/\s+/).filter(Boolean);
+
+// ---------- Vocabulário ----------
+const ON_PREFIX = ["acend", "lig", "abr", "ativ", "open", "enabl", "activat", "start", "enciend", "encend", "prend", "activ", "allum", "ouvr", "einschalt", "anschalt", "offn", "aktivier", "accend", "apri", "attiv"];
 const ON_EXACT = ["on", "an", "ein"];
-const OFF_PREFIX = [
-  "apag", "deslig", "fech", "desativ", // pt
-  "clos", "shut", "disabl", "deactivat", // en
-  "cierr", "desactiv", // es
-  "etein", "ferm", // fr
-  "ausschalt", "abschalt", "schlies", "schliess", "deaktivier", // de
-  "spegn", "chiud", "disattiv", // it
-];
+const OFF_PREFIX = ["apag", "deslig", "fech", "desativ", "clos", "shut", "disabl", "deactivat", "cierr", "desactiv", "etein", "ferm", "ausschalt", "abschalt", "schlies", "schliess", "deaktivier", "spegn", "chiud", "disattiv"];
 const OFF_EXACT = ["off", "aus"];
+const UP = ["aument", "increas", "brighter", "raise", "sub", "augment", "erhoh", "heller", "alz"];
+const DOWN = ["diminu", "decreas", "reduz", "dimm", "darker", "baix", "lower", "baj", "reduc", "redui", "dunkler", "verringer", "abbass", "ridu"];
+const MAX_W = ["maximo", "max", "maximum", "massimo", "total"];
+const MIN_W = ["minimo", "min", "minimum"];
+const HALF_W = ["metade", "meio", "half", "mitad", "medio", "moitie", "halb", "meta"];
+const DEGREE_W = ["grau", "graus", "degree", "degrees", "grado", "grados", "degre", "degres", "grad", "gradi"];
+const QUESTION_START = ["esta", "estao", "ta", "is", "are", "est", "ist", "sind", "sono", "e", "como", "how", "wie", "quanto", "qual", "what"];
 
 const STOP = new Set([
-  // pt
-  "a", "o", "as", "os", "da", "do", "das", "dos", "de", "na", "no", "nas", "nos", "em", "e", "por", "favor", "pra", "para", "me", "voce", "quero", "que",
-  // en
-  "the", "turn", "switch", "please", "in", "of", "my", "and", "to", "set",
-  // es
-  "el", "la", "los", "las", "del", "en", "y", "mi", "pon",
-  // fr
-  "le", "les", "du", "des", "dans", "s", "il", "vous", "plait", "et", "mon", "ma", "mes",
-  // de
-  "der", "die", "das", "dem", "den", "im", "bitte", "schalte", "mach", "mache", "und",
-  // it
-  "il", "lo", "i", "gli", "della", "dello", "delle", "nel", "nella", "per", "favore",
+  "a", "o", "as", "os", "da", "do", "das", "dos", "de", "na", "no", "nas", "nos", "em", "e", "por", "favor", "pra", "para", "me", "voce", "quero", "que", "deixa", "deixe", "coloca", "coloque", "poe", "ponha", "com", "cor", "luz",
+  "the", "turn", "switch", "please", "in", "of", "my", "and", "to", "set", "make", "at", "color", "colour", "with",
+  "el", "la", "los", "las", "del", "en", "y", "mi", "pon", "pone", "al",
+  "le", "les", "du", "des", "dans", "s", "il", "vous", "plait", "et", "mon", "ma", "mes", "mets", "met", "couleur",
+  "der", "die", "das", "dem", "den", "im", "bitte", "schalte", "mach", "mache", "und", "auf", "farbe",
+  "lo", "i", "gli", "della", "dello", "delle", "nel", "nella", "per", "favore", "metti", "colore",
+  "brilho", "brightness", "brillo", "luminosite", "helligkeit", "luminosita", "intensidade", "intensity", "porcento", "percent", "prozent", "cento", "pour",
+  "modo", "mode", "modus", "temperatura", "temperature", "ligado", "ligada", "desligado", "desligada", "aceso", "acesa", "apagado", "apagada",
 ]);
-
-const LIGHT_WORDS = new Set([
-  "luz", "luze", "lampada", "iluminacao", // pt (luzes → luze)
-  "light", "lamp", // en
-  "lampara", "luce", // es (luces → luce)
-  "lumiere", "lampe", // fr/de
-  "licht", "lichter", "beleuchtung", // de
-  "luci", // it
-]);
+const LIGHT_WORDS = new Set(["luz", "luze", "lampada", "iluminacao", "light", "lamp", "lampara", "luce", "lumiere", "lampe", "licht", "lichter", "beleuchtung", "luci"]);
 const ALL_WORDS = new Set(["tudo", "toda", "todo", "all", "every", "everything", "tout", "toute", "tou", "alle", "allen", "tutto", "tutte", "tutti"]);
 
-/** Cômodos/objetos em vários idiomas → mesma chave, para "kitchen" achar "Cozinha". */
-const ROOMS: string[][] = [
+/** Cômodos/objetos em vários idiomas → mesma chave (a primeira), para "kitchen" achar "Cozinha". */
+const SYNONYMS: string[][] = [
   ["sala", "living", "lounge", "salon", "wohnzimmer", "soggiorno", "salotto"],
   ["quarto", "bedroom", "dormitorio", "habitacion", "recamara", "chambre", "schlafzimmer", "camera"],
   ["cozinha", "kitchen", "cocina", "cuisine", "kuche", "kueche", "cucina"],
   ["banheiro", "bathroom", "bano", "salle", "bain", "badezimmer", "bad", "bagno"],
   ["escritorio", "office", "oficina", "despacho", "bureau", "buro", "arbeitszimmer", "ufficio", "studio"],
-  ["garagem", "garage", "garaje", "garage", "garage"],
+  ["garagem", "garage", "garaje"],
   ["varanda", "balcony", "porch", "balcon", "terraza", "terrasse", "balkon", "balcone", "terrazzo"],
   ["jardim", "garden", "yard", "jardin", "garten", "giardino"],
   ["corredor", "hallway", "hall", "pasillo", "couloir", "flur", "corridoio"],
   ["entrada", "entrance", "entry", "entree", "eingang", "ingresso"],
   ["tomada", "plug", "socket", "outlet", "enchufe", "prise", "steckdose", "presa"],
-  ["cortina", "curtain", "blind", "rideau", "vorhang", "tenda"],
+  ["cortina", "curtain", "blind", "persiana", "rideau", "vorhang", "tenda"],
   ["ventilador", "fan", "ventilateur", "ventilator", "ventilatore"],
-  ["fita", "strip"],
+  ["ar", "ac", "air", "aire", "clim", "climatiseur", "klima", "klimaanlage", "condizionatore", "condicionado", "conditioner"],
+  ["fita", "strip", "tira", "ruban", "streifen", "striscia"],
 ];
-const CANON = new Map<string, string>(ROOMS.flatMap((g) => g.map((w) => [w, g[0]] as [string, string])));
+const CANON = new Map<string, string>(SYNONYMS.flatMap((g) => g.map((w) => [w, g[0]] as [string, string])));
 const canon = (w: string) => CANON.get(w) ?? CANON.get(singular(w)) ?? singular(w);
 
+/** Cores (h, s) em vários idiomas. */
+const COLORS: [string[], number, number][] = [
+  [["vermelho", "vermelha", "red", "rojo", "roja", "rouge", "rot", "rote", "rosso", "rossa"], 0, 100],
+  [["laranja", "orange", "naranja", "arancione", "arancio"], 28, 100],
+  [["amarelo", "amarela", "yellow", "amarillo", "amarilla", "jaune", "gelb", "giallo", "gialla"], 52, 100],
+  [["verde", "green", "vert", "verte", "grun", "grune"], 120, 100],
+  [["ciano", "turquesa", "cyan", "cian", "turquoise", "turchese", "agua"], 180, 100],
+  [["azul", "blue", "bleu", "bleue", "blau", "blaue", "blu"], 230, 100],
+  [["roxo", "roxa", "violeta", "lilas", "purple", "violet", "morado", "morada", "purpura", "lila", "viola"], 275, 100],
+  [["rosa", "pink", "rosado", "rose"], 320, 70],
+  [["magenta", "fucsia", "fuchsia"], 300, 100],
+];
+const WHITE_W = ["branco", "branca", "white", "blanco", "blanca", "blanc", "blanche", "weiss", "weisse", "bianco", "bianca"];
+const WARM_W = ["quente", "morna", "amarelada", "aconchegante", "warm", "calida", "calido", "chaude", "chaud", "warme", "warmes", "calda", "caldo"];
+const COOL_W = ["fria", "frio", "cold", "cool", "froide", "froid", "kalt", "kalte", "kuhl", "kuhle", "fredda", "freddo", "azulada"];
+const NEUTRAL_W = ["neutra", "neutro", "neutral", "neutre", "neutrale"];
+
+/** Efeitos: palavras → chave em EFFECTS. */
+const EFFECT_W: Record<string, string[]> = {
+  party: ["festa", "party", "fiesta", "fete", "balada"],
+  rainbow: ["arcoiris", "arco", "rainbow", "arc", "regenbogen", "arcobaleno"],
+  reading: ["leitura", "ler", "reading", "read", "lectura", "leer", "lecture", "lire", "lesen", "lettura", "leggere"],
+  work: ["trabalho", "trabalhar", "estudo", "work", "study", "trabajo", "travail", "arbeit", "lavoro", "foco", "focus"],
+  relax: ["relax", "relaxar", "relaxante", "relaxing", "relajar", "relajante", "detente", "entspannung", "entspannen", "rilassante", "rilassarsi"],
+  night: ["noite", "dormir", "night", "sleep", "noche", "nuit", "nacht", "schlafen", "notte"],
+  movie: ["cinema", "filme", "movie", "film", "cine", "pelicula", "kino"],
+  romance: ["romantico", "romantica", "romantic", "romantique", "romantisch"],
+};
+const EFFECT_WORD = new Map<string, string>(Object.entries(EFFECT_W).flatMap(([k, ws]) => ws.map((w) => [w, k] as [string, string])));
+const COLOR_WORD = new Map<string, { h: number; s: number }>(COLORS.flatMap(([ws, h, s]) => ws.map((w) => [w, { h, s }] as [string, { h: number; s: number }])));
+
+const starts = (w: string, list: string[]) => list.some((p) => w.startsWith(p));
 function verbOf(w: string): "on" | "off" | null {
-  if (OFF_EXACT.includes(w) || OFF_PREFIX.some((p) => w.startsWith(p))) return "off";
-  if (ON_EXACT.includes(w) || ON_PREFIX.some((p) => w.startsWith(p))) return "on";
+  if (OFF_EXACT.includes(w) || starts(w, OFF_PREFIX)) return "off";
+  if (ON_EXACT.includes(w) || starts(w, ON_PREFIX)) return "on";
   return null;
 }
+const isCurtain = (d: Device) => d.category === "cl" || d.category === "clkg";
 
-/**
- * Interpreta comandos em vários idiomas, ex:
- * "acenda as luzes da sala", "turn off the bedroom light", "apaga la luz de la cocina",
- * "allume la lampe du salon", "schalte das Licht im Wohnzimmer aus", "spegni tutte le luci".
- */
-export function parseCommand(text: string, devices: Device[]): ParseResult {
-  const words = norm(text).split(/\s+/).filter(Boolean);
+/** Palavras que não identificam aparelho (verbos, cores, números…). */
+function isKeyword(w: string) {
+  return (
+    STOP.has(w) || verbOf(w) !== null || COLOR_WORD.has(w) || EFFECT_WORD.has(w) || /^\d/.test(w) ||
+    [...WHITE_W, ...WARM_W, ...COOL_W, ...NEUTRAL_W, ...MAX_W, ...MIN_W, ...HALF_W, ...DEGREE_W].includes(w) ||
+    starts(w, UP) || starts(w, DOWN)
+  );
+}
+
+export function parseIntent(text: string): { intent: Intent; query: boolean; wantsLight: boolean; wantsAll: boolean; terms: string[] } {
+  const ws = words(text);
+  const intent: Intent = {};
   const isNoun = (w: string) => LIGHT_WORDS.has(singular(w)) || ALL_WORDS.has(singular(w));
-  const verbWord = words.find((w) => !isNoun(w) && verbOf(w));
-  if (!verbWord) return { error: 'Não entendi a ação. Tente "acenda…", "apague…", "turn on…", "turn off…".' };
-  const on = verbOf(verbWord) === "on";
 
-  const rest = words.filter((w) => w !== verbWord && !STOP.has(w) && !(verbOf(w) && !isNoun(w))).map(singular);
-  const wantsLight = rest.some((w) => LIGHT_WORDS.has(w));
-  const wantsAll = rest.some((w) => ALL_WORDS.has(w));
-  const terms = rest.filter((w) => !LIGHT_WORDS.has(w) && !ALL_WORDS.has(w)).map(canon);
+  const verb = ws.find((w) => !isNoun(w) && verbOf(w));
+  if (verb) intent.power = verbOf(verb) === "on";
 
-  const isCurtain = (d: Device) => d.category === "cl" || d.category === "clkg";
-  const candidates = devices.filter((d) => {
-    if (isCurtain(d)) return !wantsLight;
-    if (!switchCode(d)) return false;
-    return !wantsLight || LIGHT_CATEGORIES.includes(d.category);
-  });
-
-  let matched: Device[];
-  if (terms.length) {
-    const scored = candidates.map((d) => {
-      const nameWords = norm(d.name).split(/\s+/).map(canon);
-      const score = terms.filter((t) => nameWords.some((n) => n.startsWith(t) || t.startsWith(n))).length;
-      return { d, score };
-    });
-    const best = Math.max(0, ...scored.map((s) => s.score));
-    matched = best > 0 ? scored.filter((s) => s.score === best).map((s) => s.d) : [];
-  } else {
-    matched = wantsLight || wantsAll ? candidates : [];
+  // Números: "50%", "em 50", "22 graus"
+  const nums = [...norm(text).matchAll(/(\d{1,3})(?:[.,]\d)?\s*(%|graus?|degrees?|grados?|degres?|grad[io]?)?/g)];
+  for (const m of nums) {
+    const n = Number(m[1]);
+    const unit = m[2] ?? "";
+    if (/^(grau|degree|grado|degre|grad)/.test(unit) || (n >= 16 && n <= 32 && ws.some((w) => DEGREE_W.includes(w)))) intent.temperature = n;
+    else if (n <= 100) intent.brightness = n; // vira posição para cortinas
+  }
+  if (ws.some((w) => HALF_W.includes(w))) intent.brightness = 50;
+  if (ws.some((w) => MAX_W.includes(w))) intent.brightness = 100;
+  if (ws.some((w) => MIN_W.includes(w))) intent.brightness = 5;
+  if (intent.brightness === undefined) {
+    if (ws.some((w) => starts(w, UP))) intent.brightnessDelta = 25;
+    else if (ws.some((w) => starts(w, DOWN))) intent.brightnessDelta = -25;
   }
 
-  if (!matched.length) return { error: "Não encontrei nenhum dispositivo com esse nome." };
+  for (const w of ws) {
+    const c = COLOR_WORD.get(w);
+    if (c) intent.color = c;
+    const fx = EFFECT_WORD.get(w);
+    if (fx) intent.effect = fx;
+  }
+  if (ws.some((w) => WARM_W.includes(w))) intent.white = 0;
+  else if (ws.some((w) => COOL_W.includes(w))) intent.white = 100;
+  else if (ws.some((w) => NEUTRAL_W.includes(w) || WHITE_W.includes(w)) && !intent.color) intent.white = 50;
+  if (intent.white !== undefined) delete intent.color;
 
-  const actions = matched.map((d) =>
-    isCurtain(d) ? { device: d, code: "control", value: on ? "open" : "close" } : { device: d, code: switchCode(d)!, value: on },
-  );
-  const names = matched.map((d) => d.name).join(", ");
-  return { actions, summary: `${on ? "Ligando" : "Desligando"}: ${names}` };
+  const query = text.trim().endsWith("?") || QUESTION_START.includes(ws[0] ?? "");
+  const rest = ws.map(singular);
+  return {
+    intent,
+    query,
+    wantsLight: rest.some((w) => LIGHT_WORDS.has(w)),
+    wantsAll: rest.some((w) => ALL_WORDS.has(w)),
+    terms: ws.filter((w) => !isKeyword(w) && !isNoun(w)).map(canon),
+  };
+}
+
+/** Escolhe os aparelhos: cômodo pelo nome, senão aparelhos pelo nome, senão "todas as luzes". */
+function resolveTargets(devices: Device[], rooms: Room[], terms: string[], wantsLight: boolean, wantsAll: boolean): Device[] {
+  const lightOk = (d: Device) => !wantsLight || LIGHT_CATEGORIES.includes(d.category);
+  const score = (name: string) => {
+    const nameWords = norm(name).replace(/[?,.]/g, " ").split(/\s+/).map(canon);
+    return terms.filter((t) => nameWords.some((n) => n.startsWith(t) || t.startsWith(n))).length;
+  };
+
+  if (terms.length) {
+    // Cômodo tem prioridade ("apaga a sala")
+    const roomScores = rooms.map((r) => ({ r, s: score(r.name) })).filter((x) => x.s > 0);
+    if (roomScores.length) {
+      const best = Math.max(...roomScores.map((x) => x.s));
+      const ids = new Set(roomScores.filter((x) => x.s === best).flatMap((x) => x.r.device_ids));
+      const inRoom = devices.filter((d) => ids.has(d.id) && lightOk(d));
+      // Se ainda sobram termos ("luz da cama no quarto"), filtra dentro do cômodo
+      const refined = inRoom.map((d) => ({ d, s: score(d.name) }));
+      const top = Math.max(0, ...refined.map((x) => x.s));
+      if (top > best) return refined.filter((x) => x.s === top).map((x) => x.d);
+      if (inRoom.length) return inRoom;
+    }
+    const scored = devices.filter(lightOk).map((d) => ({ d, s: score(d.name) }));
+    const best = Math.max(0, ...scored.map((x) => x.s));
+    return best > 0 ? scored.filter((x) => x.s === best).map((x) => x.d) : [];
+  }
+  return wantsLight || wantsAll ? devices.filter((d) => lightOk(d) && (wantsAll || LIGHT_CATEGORIES.includes(d.category))) : [];
+}
+
+function describe(intent: Intent, names: string): string {
+  const parts: string[] = [];
+  if (intent.effect) parts.push(`modo ${EFFECTS[intent.effect]?.label ?? intent.effect}`);
+  if (intent.color) parts.push("cor alterada");
+  if (intent.white !== undefined) parts.push(intent.white < 30 ? "branco quente" : intent.white > 70 ? "branco frio" : "branco neutro");
+  if (intent.brightness !== undefined) parts.push(`${intent.brightness}%`);
+  if (intent.brightnessDelta !== undefined) parts.push(intent.brightnessDelta > 0 ? "mais claro" : "mais escuro");
+  if (intent.temperature !== undefined) parts.push(`${intent.temperature} °C`);
+  if (intent.position !== undefined) parts.push(`${intent.position}% aberta`);
+  if (!parts.length && intent.power !== undefined) return `${intent.power ? "Ligado" : "Desligado"}: ${names}`;
+  return `${names}: ${parts.join(", ")}`;
+}
+
+export function parseCommand(text: string, devices: Device[], rooms: Room[] = []): Parsed {
+  const p = parseIntent(text);
+  const targets = resolveTargets(devices, rooms, p.terms, p.wantsLight, p.wantsAll);
+  const intent = { ...p.intent };
+
+  if (p.query && intent.power === undefined && !Object.keys(intent).length) {
+    if (!targets.length) return { error: "Não encontrei esse dispositivo." };
+    return { kind: "query", targets };
+  }
+  if (!Object.keys(intent).length) return { error: 'Não entendi. Tente "acenda a luz da sala", "luz do quarto azul", "luz em 50%".' };
+  if (!targets.length) return { error: "Não encontrei nenhum dispositivo com esse nome." };
+
+  // Para cortinas, a porcentagem é a abertura
+  if (targets.every(isCurtain) && intent.brightness !== undefined) {
+    intent.position = intent.power === false ? 100 - intent.brightness : intent.brightness;
+    delete intent.brightness;
+  }
+  return { kind: "action", intent, targets, summary: describe(intent, targets.map((d) => d.name).join(", ")) };
 }

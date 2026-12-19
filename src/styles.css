@@ -64,7 +64,7 @@ main {
 
 /* Assistant */
 .assistant { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.orb { filter: drop-shadow(0 0 40px rgba(59, 130, 246, 0.25)); }
+.orb { filter: drop-shadow(0 0 40px rgba(59, 130, 246, 0.25)); flex-shrink: 1; min-height: 0; }
 .transcript { margin: 18px 0 0; font-size: clamp(28px, 4vw, 50px); font-weight: 600; letter-spacing: -1px; text-align: center; }
 .status { margin: 4px 0 20px; color: var(--muted); font-size: 20px; text-align: center; max-width: 640px; }
 .cmd-input input {
@@ -187,3 +187,92 @@ main {
 .wake-add { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .wake-add select { width: 260px; }
 .wake-add form { display: flex; gap: 6px; }
+
+/* Painel do dispositivo */
+.card { cursor: pointer; }
+.panel-device { width: min(520px, 92vw); max-height: 88vh; overflow-y: auto; }
+.pd-head { display: flex; align-items: center; gap: 14px; padding-right: 36px; }
+.pd-head h3 { margin: 0; }
+.pd-head .hint { margin: 2px 0 0; display: flex; align-items: center; }
+.power-btn { margin-left: auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #1a2131; color: var(--muted); transition: 0.25s; flex-shrink: 0; }
+.power-btn.on { color: #031019; background: linear-gradient(135deg, var(--cyan), var(--blue)); box-shadow: 0 0 22px rgba(34, 211, 238, 0.45); }
+.ctl-row { display: flex; flex-direction: column; gap: 10px; }
+.ctl-row > span { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.ctl-row b { color: var(--text); font-weight: 600; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 999px; outline: none; cursor: pointer; }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 0 12px rgba(255, 255, 255, 0.4); }
+.slider.bright { background: linear-gradient(90deg, #1e293b, #e2e8f0); }
+.slider.temp { background: linear-gradient(90deg, #ffb35c, #fff4e0, #cfe4ff); }
+.slider.hue { background: linear-gradient(90deg, hsl(0 90% 55%), hsl(60 90% 55%), hsl(120 90% 50%), hsl(180 90% 50%), hsl(240 90% 60%), hsl(300 90% 55%), hsl(359 90% 55%)); }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatches button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); transition: transform 0.15s; }
+.swatches button:hover { transform: scale(1.12); }
+.swatches button.white { background: linear-gradient(135deg, #fff4e0, #cfe4ff); }
+.chip.fx { padding: 0 14px; cursor: pointer; }
+.chip.fx:hover { background: rgba(34, 211, 238, 0.2); }
+.stepper { display: flex; align-items: center; gap: 16px; }
+.stepper button { width: 40px; height: 40px; border-radius: 10px; background: #1a2131; display: grid; place-items: center; }
+.stepper b { font-size: 22px; min-width: 80px; text-align: center; }
+
+/* Casa / cômodos */
+.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.room { padding: 18px; border-radius: var(--radius); background: linear-gradient(160deg, #101624, #0b0f18); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.room header { display: flex; align-items: center; gap: 10px; }
+.room h3 { margin: 0; font-size: 18px; }
+.icon-btn { margin-left: auto; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+.icon-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+.room-devs { display: flex; flex-wrap: wrap; gap: 8px; }
+.room-dev { padding: 7px 12px; border-radius: 8px; background: #161e2e; font-size: 13.5px; }
+.room-dev:hover { background: #1e293b; }
+.room-dev.offline { opacity: 0.5; }
+.room-actions { display: flex; gap: 8px; }
+.room-actions .btn { height: 36px; font-size: 13.5px; }
+.field { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.field input { height: 44px; padding: 0 14px; border-radius: 10px; background: #0a0e16; border: 1px solid var(--line); outline: none; }
+.pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+.pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.pick:hover { background: rgba(255, 255, 255, 0.04); }
+.pick input { accent-color: var(--cyan); width: 16px; height: 16px; }
+.btn.danger { color: #fda4af; margin-right: auto; }
+
+/* Console */
+.console { height: 100%; display: flex; flex-direction: column; }
+.tabs.small button { height: 32px; padding: 0 12px; font-size: 13px; }
+.console select { height: 38px; padding: 0 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.check-inline { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.log-view { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; border-radius: 12px; background: #05070b; border: 1px solid var(--line); font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; user-select: text; }
+.log-line { display: grid; grid-template-columns: 72px 52px 80px 1fr; gap: 10px; padding: 3px 4px; border-radius: 4px; line-height: 1.5; }
+.log-line:hover { background: rgba(255, 255, 255, 0.03); }
+.log-line time { color: #475569; }
+.log-line .lvl { text-transform: uppercase; font-weight: 700; font-size: 11px; padding-top: 1px; }
+.log-line .src { color: var(--violet); }
+.log-line .msg { white-space: pre-wrap; word-break: break-word; }
+.log-line.debug .lvl { color: #64748b; }
+.log-line.debug .msg { color: #94a3b8; }
+.log-line.info .lvl { color: var(--cyan); }
+.log-line.warn .lvl, .log-line.warn .msg { color: #fbbf24; }
+.log-line.error { background: rgba(244, 63, 94, 0.07); }
+.log-line.error .lvl, .log-line.error .msg { color: #fda4af; }
+
+/* Responsivo: acompanha o tamanho da janela */
+.status { font-size: clamp(15px, 2.4vh, 20px); }
+.ctl { width: clamp(48px, 8vh, 64px); height: clamp(48px, 8vh, 64px); }
+@media (max-width: 1100px) {
+  .sidebar { width: 220px; }
+  .titlebar { padding-left: 24px; }
+}
+@media (max-width: 860px) {
+  .sidebar { width: 72px; padding: 18px 10px; }
+  .brand { padding: 4px 2px 24px; justify-content: center; }
+  .brand span, .nav-label, .conn span { display: none; }
+  nav button { justify-content: center; padding: 14px 0; }
+  nav button.active::before { left: -10px; }
+  .conn { justify-content: center; padding: 12px 0; }
+  .search input { width: 140px; }
+  .rooms { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+@media (max-height: 620px) {
+  .titlebar { height: 56px; }
+  .status { margin-bottom: 12px; }
+}

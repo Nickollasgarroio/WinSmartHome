@@ -3,9 +3,9 @@ import { Plus, Power, RefreshCw, Search, WifiOff } from "lucide-react";
 import { AddDevice } from "../components/AddDevice";
 import { api, CATEGORY_LABELS, Device, iconUrl, isOn, switchCode } from "../lib/api";
 
-type Props = { devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void };
+type Props = { devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void; openDevice: (d: Device) => void };
 
-export function Devices({ devices, loading, error, reload, setDevices }: Props) {
+export function Devices({ devices, loading, error, reload, setDevices, openDevice }: Props) {
   const [q, setQ] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -59,11 +59,11 @@ export function Devices({ devices, loading, error, reload, setDevices }: Props) 
           const on = isOn(d);
           const canToggle = !!switchCode(d) && d.online;
           return (
-            <article key={d.id} className={`card ${on ? "on" : ""} ${d.online ? "" : "offline"}`}>
+            <article key={d.id} className={`card ${on ? "on" : ""} ${d.online ? "" : "offline"}`} onClick={() => openDevice(d)}>
               <div className="card-top">
                 <div className="dev-icon">{iconUrl(d) ? <img src={iconUrl(d)} alt="" /> : <Power size={22} />}</div>
                 {canToggle && (
-                  <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={() => toggle(d)} aria-label={on ? "Desligar" : "Ligar"}>
+                  <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={(e) => { e.stopPropagation(); toggle(d); }} aria-label={on ? "Desligar" : "Ligar"}>
                     <i />
                   </button>
                 )}

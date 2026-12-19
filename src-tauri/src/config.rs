@@ -10,6 +10,16 @@ pub struct TuyaConfig {
     pub region: String,
 }
 
+/// Cômodo/grupo criado pelo usuário.
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
+#[serde(default)]
+pub struct Room {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub device_ids: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct AppConfig {
@@ -25,6 +35,9 @@ pub struct AppConfig {
     /// Iniciar junto com o Windows (minimizado na bandeja)
     pub autostart: bool,
     pub show_on_wake: bool,
+    /// Segundos que o card fica na tela depois de executar o comando
+    pub card_hold_secs: f32,
+    pub rooms: Vec<Room>,
 }
 
 impl Default for AppConfig {
@@ -34,10 +47,12 @@ impl Default for AppConfig {
             hotkey: "CommandOrControl+Shift+Space".into(),
             start_minimized: true,
             voice_enabled: true,
-            wake_words: ["assistente", "windows", "win", "computador"].map(String::from).to_vec(),
+            wake_words: vec!["assistente".into()],
             language: "pt".into(),
             gpu: "auto".into(),
             autostart: true,
+            card_hold_secs: 1.0,
+            rooms: Vec::new(),
             show_on_wake: true,
         }
     }

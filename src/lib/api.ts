@@ -11,7 +11,16 @@ export type AppConfig = {
   gpu: string;
   autostart: boolean;
   show_on_wake: boolean;
+  card_hold_secs: number;
+  rooms: Room[];
 };
+export type Room = { id: string; name: string; icon: string; device_ids: string[] };
+type MinMax = { min?: number; max?: number; scale?: number; step?: number };
+export type SpecValues = MinMax & { unit?: string; range?: string[]; h?: MinMax; s?: MinMax; v?: MinMax };
+export type SpecFunction = { code: string; type: string; values: SpecValues; name?: string };
+export type DeviceSpec = { category: string; functions: SpecFunction[]; status: SpecFunction[] };
+export type LogLevel = "debug" | "info" | "warn" | "error";
+export type LogEntry = { ts: number; level: LogLevel; source: string; msg: string };
 export type VoiceState = "off" | "idle" | "listening" | "transcribing";
 export type VoiceStatus = {
   installed: boolean;
@@ -39,6 +48,14 @@ export const api = {
   listDevices: () => invoke<Device[]>("tuya_list_devices"),
   sendCommand: (deviceId: string, code: string, value: unknown) =>
     invoke<void>("tuya_send_command", { deviceId, code, value }),
+  sendCommands: (deviceId: string, commands: { code: string; value: unknown }[]) =>
+    invoke<void>("tuya_send_commands", { deviceId, commands }),
+  deviceSpec: (deviceId: string) => invoke<DeviceSpec>("tuya_device_spec", { deviceId }),
+  deviceStatus: (deviceId: string) => invoke<DeviceStatus[]>("tuya_device_status", { deviceId }),
+  getLogs: () => invoke<LogEntry[]>("get_logs"),
+  clearLogs: () => invoke<void>("clear_logs"),
+  logFrontend: (level: string, source: string, msg: string) => invoke<void>("log_frontend", { level, source, msg }),
+  openLogsFolder: () => invoke<void>("open_logs_folder"),
   voiceStatus: () => invoke<VoiceStatus>("voice_status"),
   voiceEnsure: () => invoke<void>("voice_ensure"),
   voiceSetHints: (hints: string) => invoke<void>("voice_set_hints", { hints }),

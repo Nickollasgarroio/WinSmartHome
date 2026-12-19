@@ -1,4 +1,6 @@
 mod config;
+mod downloads;
+mod log;
 mod tuya;
 mod voice;
 
@@ -89,7 +91,7 @@ fn on_wake(app: &AppHandle) {
 fn start_voice(app: &AppHandle, wake: bool) -> Result<voice::VoiceHandle, String> {
     let state = app.state::<AppState>();
     let cfg = state.config.lock().unwrap().clone();
-    let opts = voice::VoiceOptions { wake_words: cfg.wake_words, language: cfg.language, gpu: cfg.gpu, hints: state.hints.clone() };
+    let opts = voice::VoiceOptions { wake_words: cfg.wake_words.into_iter().take(1).collect(), language: cfg.language, gpu: cfg.gpu, hints: state.hints.clone() };
     voice::start(app.clone(), state.voice_dir.clone(), opts, move |app| {
         if wake {
             on_wake(app);
@@ -206,13 +208,28 @@ fn get_config(state: State<AppState>) -> AppConfig {
 
 #[tauri::command]
 fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Result<(), String> {
-    register_hotkey(&app, &config.hotkey)?;
+    let old = state.config.lock().unwrap().clone();
+    if old.hotkey != config.hotkey {
+        register_hotkey(&app, &config.hotkey)?;
+    }
     config.save(&state.path)?;
-    state.tuya.reset_token();
-    apply_autostart(&app, config.autostart);
-    let gpu_changed = state.config.lock().unwrap().gpu != config.gpu;
+    if old.tuya.access_id != config.tuya.access_id || old.tuya.access_secret != config.tuya.access_secret || old.tuya.region != config.tuya.region {
+        state.tuya.reset_token();
+    }
+    if old.autostart != config.autostart {
+        apply_autostart(&app, config.autostart);
+    }
+    let gpu_changed = old.gpu != config.gpu;
+    // Só reinicia a voz (e recarrega o Whisper) se algo da voz mudou
+    let voice_changed = gpu_changed
+        || old.voice_enabled != config.voice_enabled
+        || old.wake_words != config.wake_words
+        || old.language != config.language;
     *state.config.lock().unwrap() = config;
-    apply_voice(&app)?;
+    log::info("app", "Configurações salvas");
+    if voice_changed {
+        apply_voice(&app)?;
+    }
     if gpu_changed {
         let app2 = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -226,6 +243,53 @@ fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Res
 async fn tuya_list_devices(state: State<'_, AppState>) -> Result<Vec<tuya::Device>, String> {
     let cfg = state.config.lock().unwrap().tuya.clone();
     state.tuya.list_devices(&cfg).await
+}
+
+#[tauri::command]
+async fn tuya_send_commands(state: State<'_, AppState>, device_id: String, commands: Value) -> Result<(), String> {
+    let cfg = state.config.lock().unwrap().tuya.clone();
+    state.tuya.send_commands(&cfg, &device_id, commands).await
+}
+
+#[tauri::command]
+async fn tuya_device_spec(state: State<'_, AppState>, device_id: String) -> Result<Value, String> {
+    let cfg = state.config.lock().unwrap().tuya.clone();
+    state.tuya.specification(&cfg, &device_id).await
+}
+
+#[tauri::command]
+async fn tuya_device_status(state: State<'_, AppState>, device_id: String) -> Result<Vec<tuya::DeviceStatus>, String> {
+    let cfg = state.config.lock().unwrap().tuya.clone();
+    state.tuya.status(&cfg, &device_id).await
+}
+
+#[tauri::command]
+fn get_logs() -> Vec<log::Entry> {
+    log::entries()
+}
+
+#[tauri::command]
+fn clear_logs() {
+    log::clear();
+}
+
+/// Erros e eventos do frontend também vão para o Console.
+#[tauri::command]
+fn log_frontend(level: String, source: String, msg: String) {
+    log::write(&level, &source, msg);
+}
+
+#[tauri::command]
+fn open_logs_folder() -> Result<(), String> {
+    let dir = log::file_dir().ok_or("Logs indisponíveis")?;
+    #[cfg(windows)]
+    let cmd = "explorer";
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let cmd = "xdg-open";
+    std::process::Command::new(cmd).arg(dir).spawn().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -271,12 +335,14 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            log::init(app.handle(), app.path().app_log_dir()?);
+            log::info("app", format!("WinSmartHome {} iniciado", env!("CARGO_PKG_VERSION")));
             let dir = app.path().app_config_dir()?;
             std::fs::create_dir_all(&dir)?;
             let path = dir.join("config.json");
             let config = AppConfig::load(&path);
             if let Err(e) = register_hotkey(app.handle(), &config.hotkey) {
-                eprintln!("{e}");
+                log::error("app", e);
             }
             let start_minimized = config.start_minimized;
             apply_autostart(app.handle(), config.autostart);
@@ -291,13 +357,13 @@ pub fn run() {
                 installing: AtomicBool::new(false),
             });
             if let Err(e) = apply_voice(app.handle()) {
-                eprintln!("voz: {e}");
+                log::error("voz", e);
             }
             // Voz ativa por padrão: baixa o que faltar em segundo plano
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = ensure_voice(handle).await {
-                    eprintln!("voz: {e}");
+                    log::error("voz", format!("Instalação da voz falhou: {e}"));
                 }
             });
             build_tray(app)?;
@@ -316,7 +382,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, voice_status, voice_ensure, voice_set_hints, voice_listen_now])
+        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

@@ -4,6 +4,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
 import { Overlay } from "./Overlay";
 import "./styles.css";
+import { installErrorLogging } from "./lib/logger";
+
+installErrorLogging();
 
 const isOverlay = getCurrentWindow().label === "overlay";
 if (isOverlay) document.documentElement.classList.add("overlay-mode");
