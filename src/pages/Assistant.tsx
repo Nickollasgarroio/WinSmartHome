@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
 import { emit } from "@tauri-apps/api/event";
 import { Orb } from "../components/Orb";
-import { api, Device, VoiceState } from "../lib/api";
+import { api, Device, InstallProgress, VoiceState } from "../lib/api";
 import { parseCommand } from "../lib/commands";
 
 type Props = {
@@ -13,10 +13,11 @@ type Props = {
   partial: string;
   voiceCommand: { id: number; text: string } | null;
   voiceError: { id: number; text: string } | null;
+  install: InstallProgress | null;
   onVoiceConsumed: () => void;
 };
 
-export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, voiceError, onVoiceConsumed }: Props) {
+export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, voiceError, install, onVoiceConsumed }: Props) {
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("Como posso ajudar?");
   const [status, setStatus] = useState("");
@@ -80,6 +81,12 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
 
   return (
     <section className="assistant">
+      {install && (
+        <div className="install-banner">
+          <span>Preparando a voz · {install.stage} {install.pct}%</span>
+          <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>
+        </div>
+      )}
       <Orb active={busy || typing || listening || transcribing} />
       <h2 className="transcript">{listening ? partial || "…" : transcript}</h2>
       <p className="status">{listening ? "Ouvindo…" : transcribing ? "Entendendo…" : status || idleHint}</p>

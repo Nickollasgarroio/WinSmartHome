@@ -8,10 +8,20 @@ export type AppConfig = {
   voice_enabled: boolean;
   wake_words: string[];
   language: string;
+  gpu: string;
+  autostart: boolean;
   show_on_wake: boolean;
 };
 export type VoiceState = "off" | "idle" | "listening" | "transcribing";
-export type VoiceStatus = { installed: boolean; whisper_installed: boolean; running: boolean };
+export type VoiceStatus = {
+  installed: boolean;
+  whisper_variant: "cuda" | "cpu" | null;
+  preferred_variant: "cuda" | "cpu";
+  cuda_available: boolean;
+  running: boolean;
+  installing: boolean;
+};
+export type InstallProgress = { stage: string; pct: number };
 export type DeviceStatus = { code: string; value: unknown };
 export type Device = {
   id: string;
@@ -30,8 +40,7 @@ export const api = {
   sendCommand: (deviceId: string, code: string, value: unknown) =>
     invoke<void>("tuya_send_command", { deviceId, code, value }),
   voiceStatus: () => invoke<VoiceStatus>("voice_status"),
-  voiceInstall: () => invoke<void>("voice_install"),
-  voiceInstallWhisper: () => invoke<void>("voice_install_whisper"),
+  voiceEnsure: () => invoke<void>("voice_ensure"),
   voiceSetHints: (hints: string) => invoke<void>("voice_set_hints", { hints }),
   voiceListenNow: () => invoke<void>("voice_listen_now"),
 };

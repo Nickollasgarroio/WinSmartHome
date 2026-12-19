@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Power, RefreshCw, Search, WifiOff } from "lucide-react";
+import { Plus, Power, RefreshCw, Search, WifiOff } from "lucide-react";
+import { AddDevice } from "../components/AddDevice";
 import { api, CATEGORY_LABELS, Device, iconUrl, isOn, switchCode } from "../lib/api";
 
 type Props = { devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void };
@@ -7,6 +8,7 @@ type Props = { devices: Device[]; loading: boolean; error: string | null; reload
 export function Devices({ devices, loading, error, reload, setDevices }: Props) {
   const [q, setQ] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -34,6 +36,7 @@ export function Devices({ devices, loading, error, reload, setDevices }: Props) 
 
   return (
     <section className="devices">
+      {adding && <AddDevice devices={devices} onClose={() => setAdding(false)} onFound={setDevices} />}
       <div className="toolbar">
         <div className="search">
           <Search size={16} />
@@ -42,6 +45,9 @@ export function Devices({ devices, loading, error, reload, setDevices }: Props) 
         <span className="count">{devices.length} dispositivos · {devices.filter((d) => d.online).length} online</span>
         <button className="btn ghost" onClick={reload} disabled={loading}>
           <RefreshCw size={16} className={loading ? "spin" : ""} /> Atualizar
+        </button>
+        <button className="btn primary" onClick={() => setAdding(true)}>
+          <Plus size={16} /> Adicionar
         </button>
       </div>
 

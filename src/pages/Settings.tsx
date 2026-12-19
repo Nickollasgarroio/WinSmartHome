@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Check, Download, ExternalLink, Keyboard, Mic, Plus, Sparkles, X } from "lucide-react";
+import { Check, Cpu, Download, ExternalLink, Keyboard, Mic, Plus, Power, Settings2, X } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
-import { api, AppConfig, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
+import { api, AppConfig, InstallProgress, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
+
+type Tab = "voice" | "tuya" | "general";
+const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
+  { id: "voice", label: "Voz", icon: Mic },
+  { id: "tuya", label: "Tuya", icon: Cpu },
+  { id: "general", label: "Geral", icon: Settings2 },
+];
 
 /** Converte um KeyboardEvent no formato de atalho do Tauri (ex: CommandOrControl+Shift+Space). */
 function toAccelerator(e: React.KeyboardEvent): string | null {
@@ -14,166 +21,180 @@ function toAccelerator(e: React.KeyboardEvent): string | null {
 }
 
 const pretty = (hk: string) => hk.replace("CommandOrControl", "Ctrl").replace(/\+/g, " + ");
+const VARIANT_LABEL = { cuda: "placa de vídeo (CUDA)", cpu: "processador (CPU)" };
 
-export function Settings({ onSaved }: { onSaved: () => void }) {
+export function Settings({ onSaved, install }: { onSaved: () => void; install: InstallProgress | null }) {
+  const [tab, setTab] = useState<Tab>("voice");
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
   const [voice, setVoice] = useState<VoiceStatus | null>(null);
   const [newWord, setNewWord] = useState("");
   const [heard, setHeard] = useState("");
-  const [install, setInstall] = useState<{ stage: string; pct: number } | null>(null);
+
+  const refreshVoice = () => api.voiceStatus().then(setVoice);
 
   useEffect(() => {
     api.getConfig().then(setCfg);
-    api.voiceStatus().then(setVoice);
+    refreshVoice();
     const subs = [
-      listen<{ stage: string; pct: number }>("voice-install", (e) => setInstall(e.payload)),
       listen<string>("voice-heard", (e) => setHeard(e.payload)),
+      listen("voice-install-done", () => refreshVoice()),
+      listen("voice-state", () => refreshVoice()),
     ];
     return () => subs.forEach((p) => p.then((f) => f()));
   }, []);
 
-  async function installVoice(whisper: boolean) {
-    setInstall({ stage: "Iniciando", pct: 0 });
-    try {
-      await (whisper ? api.voiceInstallWhisper() : api.voiceInstall());
-      setVoice(await api.voiceStatus());
-      setInstall(null);
-    } catch (e) {
-      setInstall(null);
-      setMsg({ ok: false, text: String(e) });
-    }
-  }
   if (!cfg) return null;
-
   const setTuya = (k: keyof AppConfig["tuya"], v: string) => setCfg({ ...cfg, tuya: { ...cfg.tuya, [k]: v } });
 
   async function save() {
     try {
       await api.saveConfig(cfg!);
-      const devs = await api.listDevices();
-      setMsg({ ok: true, text: `Salvo! Conectado à Tuya com ${devs.length} dispositivos.` });
-      setVoice(await api.voiceStatus());
+      const devs = await api.listDevices().catch(() => null);
+      setMsg({ ok: true, text: devs ? `Salvo! Tuya conectada com ${devs.length} dispositivos.` : "Salvo!" });
+      refreshVoice();
     } catch (e) {
       setMsg({ ok: false, text: String(e) });
     }
     onSaved();
   }
 
+  const missing = voice && (!voice.installed || voice.whisper_variant !== voice.preferred_variant);
+
   return (
     <section className="settings">
-      <div className="panel">
-        <h3>Tuya Cloud</h3>
-        <p className="hint">
-          Crie um projeto em <a href="https://platform.tuya.com" target="_blank">platform.tuya.com <ExternalLink size={12} /></a> → Cloud → Development,
-          vincule sua conta Smart Life em <b>Devices → Link App Account</b> e copie Access ID e Access Secret da aba Overview.
-        </p>
-        <label>Access ID / Client ID<input value={cfg.tuya.access_id} onChange={(e) => setTuya("access_id", e.target.value.trim())} /></label>
-        <label>Access Secret<input type="password" value={cfg.tuya.access_secret} onChange={(e) => setTuya("access_secret", e.target.value.trim())} /></label>
-        <label>
-          Data center
-          <select value={cfg.tuya.region} onChange={(e) => setTuya("region", e.target.value)}>
-            {Object.entries(REGIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
+      <div className="tabs">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+            <Icon size={16} /> {label}
+          </button>
+        ))}
       </div>
 
-      <div className="panel">
-        <h3><Mic size={18} /> Voz</h3>
-        <p className="hint">
-          Tudo offline: o áudio nunca sai do seu PC. Diga uma palavra-chave seguida do comando,
-          ex: <b>"{cfg.wake_words[0] || "assistente"}, acenda a luz da sala"</b>.
-        </p>
+      {tab === "voice" && (
+        <>
+          <div className="panel">
+            <h3>Reconhecimento de voz</h3>
+            <p className="hint">Tudo offline: o áudio nunca sai do seu PC. Diga uma palavra-chave seguida do comando, ex: <b>"{cfg.wake_words[0] || "assistente"}, acenda a luz da sala"</b>.</p>
+            {voice?.installed && (
+              <span className="ok-line">
+                <Check size={16} /> Palavra-chave pronta
+                {voice.whisper_variant ? ` · Whisper turbo no ${VARIANT_LABEL[voice.whisper_variant]}` : " · Whisper ainda não instalado"}
+                {voice.running ? " · ouvindo" : ""}
+              </span>
+            )}
+            {(install || voice?.installing) && (
+              <>
+                <span className="hint">{install ? `${install.stage}… ${install.pct}%` : "Preparando…"}</span>
+                <div className="progress"><i style={{ width: `${install?.pct ?? 0}%` }} /></div>
+              </>
+            )}
+            {missing && !voice?.installing && !install && (
+              <button className="btn ghost" onClick={() => api.voiceEnsure().catch((e) => setMsg({ ok: false, text: String(e) }))}>
+                <Download size={16} /> Baixar o que falta
+              </button>
+            )}
+            <label className="check">
+              <input type="checkbox" checked={cfg.voice_enabled} onChange={(e) => setCfg({ ...cfg, voice_enabled: e.target.checked })} />
+              Ficar ouvindo as palavras-chave
+            </label>
+            <label>
+              Processamento do Whisper
+              <select value={cfg.gpu} onChange={(e) => setCfg({ ...cfg, gpu: e.target.value })}>
+                <option value="auto">Automático ({voice?.cuda_available ? "NVIDIA detectada → placa de vídeo" : "sem NVIDIA → processador"})</option>
+                <option value="cuda" disabled={!voice?.cuda_available}>Placa de vídeo NVIDIA (CUDA) — mais rápido, ~700 MB extra</option>
+                <option value="cpu">Processador (CPU) — ~8 MB extra</option>
+              </select>
+            </label>
+            <label>
+              Idioma da transcrição
+              <select value={cfg.language} onChange={(e) => setCfg({ ...cfg, language: e.target.value })}>
+                {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+            <p className="hint">Os comandos funcionam em português, inglês, espanhol, francês, alemão e italiano. Para misturar idiomas, use "Detectar automaticamente".</p>
+          </div>
 
-        {voice && !voice.installed && (
-          <button className="btn ghost" onClick={() => installVoice(false)} disabled={!!install}>
-            <Download size={16} /> 1. Baixar detector de palavra-chave (~40 MB)
-          </button>
-        )}
-        {voice?.installed && !voice.whisper_installed && (
-          <button className="btn ghost" onClick={() => installVoice(true)} disabled={!!install}>
-            <Sparkles size={16} /> 2. Baixar Whisper turbo — transcrição precisa (~550 MB)
-          </button>
-        )}
-        {install && (
-          <>
-            <span className="hint">{install.stage}… {install.pct}%</span>
-            <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>
-          </>
-        )}
-        {voice?.installed && (
-          <span className="ok-line">
-            <Check size={16} /> Palavra-chave: Vosk{voice.whisper_installed ? " · Transcrição: Whisper turbo" : " · Transcrição: Vosk (básica)"}
-            {voice.running ? " · ouvindo" : ""}
-          </span>
-        )}
+          <div className="panel">
+            <h3>Palavras-chave</h3>
+            <div className="chips">
+              {cfg.wake_words.map((w) => (
+                <span key={w} className="chip">
+                  {w}
+                  <button onClick={() => setCfg({ ...cfg, wake_words: cfg.wake_words.filter((x) => x !== w) })} aria-label={`Remover ${w}`}><X size={13} /></button>
+                </span>
+              ))}
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                const w = newWord.trim().toLowerCase();
+                if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
+                setNewWord("");
+              }}>
+                <input className="chip-input" value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="nova palavra" />
+                <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
+              </form>
+            </div>
+            <p className="hint">
+              Uma palavra por item. Se alguma não dispara, veja como o detector escuta você e adicione essa grafia:
+              <br />Ouvi: <b className="heard">{heard || "—"}</b>
+            </p>
+            <label className="check">
+              <input type="checkbox" checked={cfg.show_on_wake} onChange={(e) => setCfg({ ...cfg, show_on_wake: e.target.checked })} />
+              Mostrar card flutuante quando o app estiver fechado ou minimizado
+            </label>
+          </div>
+        </>
+      )}
 
-        <label className="check">
-          <input type="checkbox" checked={cfg.voice_enabled} onChange={(e) => setCfg({ ...cfg, voice_enabled: e.target.checked })} />
-          Ficar ouvindo as palavras-chave
-        </label>
-
-        <label>Palavras-chave</label>
-        <div className="chips">
-          {cfg.wake_words.map((w) => (
-            <span key={w} className="chip">
-              {w}
-              <button onClick={() => setCfg({ ...cfg, wake_words: cfg.wake_words.filter((x) => x !== w) })} aria-label={`Remover ${w}`}><X size={13} /></button>
-            </span>
-          ))}
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            const w = newWord.trim().toLowerCase();
-            if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
-            setNewWord("");
-          }}>
-            <input className="chip-input" value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="nova palavra" />
-            <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
-          </form>
+      {tab === "tuya" && (
+        <div className="panel">
+          <h3>Tuya Cloud</h3>
+          <p className="hint">
+            Crie um projeto em <a href="https://platform.tuya.com" target="_blank">platform.tuya.com <ExternalLink size={12} /></a> → Cloud → Development,
+            vincule sua conta Smart Life em <b>Devices → Link App Account</b> e copie Access ID e Access Secret da aba Overview.
+          </p>
+          <label>Access ID / Client ID<input value={cfg.tuya.access_id} onChange={(e) => setTuya("access_id", e.target.value.trim())} /></label>
+          <label>Access Secret<input type="password" value={cfg.tuya.access_secret} onChange={(e) => setTuya("access_secret", e.target.value.trim())} /></label>
+          <label>
+            Data center
+            <select value={cfg.tuya.region} onChange={(e) => setTuya("region", e.target.value)}>
+              {Object.entries(REGIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
         </div>
-        <p className="hint">
-          Use uma palavra só por item. Se uma palavra não dispara, veja aqui como o detector escuta você e adicione essa grafia:
-          <br />Ouvi: <b className="heard">{heard || "—"}</b>
-        </p>
+      )}
 
-        <label>
-          Idioma da transcrição
-          <select value={cfg.language} onChange={(e) => setCfg({ ...cfg, language: e.target.value })}>
-            {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={cfg.show_on_wake} onChange={(e) => setCfg({ ...cfg, show_on_wake: e.target.checked })} />
-          Mostrar card flutuante quando o app estiver fechado ou minimizado
-        </label>
-      </div>
-
-      <div className="panel">
-        <h3>Geral</h3>
-        <label>
-          Atalho para abrir
-          <button className={`hotkey ${recording ? "rec" : ""}`} onClick={() => setRecording(true)} onBlur={() => setRecording(false)}
-            onKeyDown={(e) => {
-              if (!recording) return;
-              e.preventDefault();
-              if (e.key === "Escape") return setRecording(false);
-              const acc = toAccelerator(e);
-              if (acc) { setCfg({ ...cfg, hotkey: acc }); setRecording(false); }
-            }}>
-            <Keyboard size={16} /> {recording ? "Pressione a combinação…" : pretty(cfg.hotkey) || "Nenhum"}
-          </button>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={cfg.start_minimized} onChange={(e) => setCfg({ ...cfg, start_minimized: e.target.checked })} />
-          Iniciar minimizado na bandeja
-        </label>
-      </div>
+      {tab === "general" && (
+        <div className="panel">
+          <h3>Atalho e inicialização</h3>
+          <label>
+            Atalho para abrir
+            <button className={`hotkey ${recording ? "rec" : ""}`} onClick={() => setRecording(true)} onBlur={() => setRecording(false)}
+              onKeyDown={(e) => {
+                if (!recording) return;
+                e.preventDefault();
+                if (e.key === "Escape") return setRecording(false);
+                const acc = toAccelerator(e);
+                if (acc) { setCfg({ ...cfg, hotkey: acc }); setRecording(false); }
+              }}>
+              <Keyboard size={16} /> {recording ? "Pressione a combinação…" : pretty(cfg.hotkey) || "Nenhum"}
+            </button>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={cfg.autostart} onChange={(e) => setCfg({ ...cfg, autostart: e.target.checked })} />
+            <Power size={15} /> Iniciar com o Windows (abre minimizado na bandeja, já ouvindo)
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={cfg.start_minimized} onChange={(e) => setCfg({ ...cfg, start_minimized: e.target.checked })} />
+            Sempre iniciar minimizado na bandeja
+          </label>
+        </div>
+      )}
 
       <div className="actions">
         {msg && <span className={msg.ok ? "ok" : "err"}>{msg.ok && <Check size={16} />} {msg.text}</span>}
-        <button className="btn primary" onClick={save}>Salvar e testar conexão</button>
+        <button className="btn primary" onClick={save}>Salvar</button>
       </div>
     </section>
   );

@@ -6,8 +6,12 @@ use config::AppConfig;
 use serde_json::Value;
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
 };
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -22,6 +26,7 @@ struct AppState {
     voice_dir: PathBuf,
     voice: Mutex<Option<voice::VoiceHandle>>,
     hints: Arc<Mutex<String>>,
+    installing: AtomicBool,
 }
 
 fn show_main(app: &AppHandle) {
@@ -84,7 +89,7 @@ fn on_wake(app: &AppHandle) {
 fn start_voice(app: &AppHandle, wake: bool) -> Result<voice::VoiceHandle, String> {
     let state = app.state::<AppState>();
     let cfg = state.config.lock().unwrap().clone();
-    let opts = voice::VoiceOptions { wake_words: cfg.wake_words, language: cfg.language, hints: state.hints.clone() };
+    let opts = voice::VoiceOptions { wake_words: cfg.wake_words, language: cfg.language, gpu: cfg.gpu, hints: state.hints.clone() };
     voice::start(app.clone(), state.voice_dir.clone(), opts, move |app| {
         if wake {
             on_wake(app);
@@ -109,34 +114,56 @@ fn apply_voice(app: &AppHandle) -> Result<(), String> {
 #[derive(serde::Serialize)]
 struct VoiceStatus {
     installed: bool,
-    whisper_installed: bool,
+    /// Variante do Whisper em uso ("cuda" | "cpu"), se houver
+    whisper_variant: Option<String>,
+    /// Variante que a preferência atual pede
+    preferred_variant: String,
+    cuda_available: bool,
     running: bool,
+    installing: bool,
 }
 
 #[tauri::command]
 fn voice_status(state: State<AppState>) -> VoiceStatus {
+    let gpu = state.config.lock().unwrap().gpu.clone();
     VoiceStatus {
         installed: voice::is_installed(&state.voice_dir),
-        whisper_installed: voice::whisper_installed(&state.voice_dir),
+        whisper_variant: voice::usable_variant(&state.voice_dir, &gpu).map(String::from),
+        preferred_variant: voice::resolve_variant(&gpu).into(),
+        cuda_available: voice::cuda_available(),
         running: state.voice.lock().unwrap().is_some(),
+        installing: state.installing.load(Ordering::SeqCst),
     }
 }
 
-#[tauri::command]
-async fn voice_install(app: AppHandle) -> Result<(), String> {
-    let dir = app.state::<AppState>().voice_dir.clone();
-    *app.state::<AppState>().voice.lock().unwrap() = None;
-    voice::install(&app, &dir).await?;
-    apply_voice(&app)
+/// Baixa o que faltar (detector de palavra-chave + Whisper na variante preferida) e liga a voz.
+async fn ensure_voice(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    if state.installing.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let dir = state.voice_dir.clone();
+    let variant = voice::resolve_variant(&state.config.lock().unwrap().gpu);
+    let res = async {
+        if !voice::is_installed(&dir) {
+            voice::install(&app, &dir).await?;
+            apply_voice(&app)?; // já dá pra usar a palavra-chave enquanto o Whisper baixa
+        }
+        if !voice::whisper_installed(&dir, variant) {
+            voice::install_whisper(&app, &dir, variant).await?;
+            apply_voice(&app)?;
+        }
+        Ok::<(), String>(())
+    }
+    .await;
+    state.installing.store(false, Ordering::SeqCst);
+    let _ = app.emit("voice-install-done", res.clone().err());
+    res
 }
 
 #[tauri::command]
-async fn voice_install_whisper(app: AppHandle) -> Result<(), String> {
-    let dir = app.state::<AppState>().voice_dir.clone();
-    *app.state::<AppState>().voice.lock().unwrap() = None;
-    let res = voice::install_whisper(&app, &dir).await;
-    apply_voice(&app)?;
-    res
+async fn voice_ensure(app: AppHandle) -> Result<(), String> {
+    ensure_voice(app).await
 }
 
 /// Nomes dos dispositivos, usados como contexto pelo Whisper.
@@ -172,8 +199,18 @@ fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Res
     register_hotkey(&app, &config.hotkey)?;
     config.save(&state.path)?;
     state.tuya.reset_token();
+    let autostart = app.autolaunch();
+    let _ = if config.autostart { autostart.enable() } else { autostart.disable() };
+    let gpu_changed = state.config.lock().unwrap().gpu != config.gpu;
     *state.config.lock().unwrap() = config;
-    apply_voice(&app)
+    apply_voice(&app)?;
+    if gpu_changed {
+        let app2 = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = ensure_voice(app2).await;
+        });
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -214,6 +251,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -240,12 +278,21 @@ pub fn run() {
                 voice_dir,
                 voice: Mutex::new(None),
                 hints: Arc::new(Mutex::new(String::new())),
+                installing: AtomicBool::new(false),
             });
             if let Err(e) = apply_voice(app.handle()) {
                 eprintln!("voz: {e}");
             }
+            // Voz ativa por padrão: baixa o que faltar em segundo plano
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = ensure_voice(handle).await {
+                    eprintln!("voz: {e}");
+                }
+            });
             build_tray(app)?;
-            if start_minimized {
+            let autostarted = std::env::args().any(|a| a == "--minimized");
+            if start_minimized || autostarted {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.hide();
                 }
@@ -259,7 +306,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, voice_status, voice_install, voice_install_whisper, voice_set_hints, voice_listen_now])
+        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, voice_status, voice_ensure, voice_set_hints, voice_listen_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

@@ -20,6 +20,10 @@ pub struct AppConfig {
     pub wake_words: Vec<String>,
     /// Idioma do Whisper: "pt", "en", ... ou "auto"
     pub language: String,
+    /// Whisper: "auto" (detecta NVIDIA) | "cuda" | "cpu"
+    pub gpu: String,
+    /// Iniciar junto com o Windows (minimizado na bandeja)
+    pub autostart: bool,
     pub show_on_wake: bool,
 }
 
@@ -32,6 +36,8 @@ impl Default for AppConfig {
             voice_enabled: true,
             wake_words: ["assistente", "windows", "win", "computador"].map(String::from).to_vec(),
             language: "pt".into(),
+            gpu: "auto".into(),
+            autostart: false,
             show_on_wake: true,
         }
     }

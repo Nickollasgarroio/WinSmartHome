@@ -5,7 +5,7 @@ import { TitleBar } from "./components/TitleBar";
 import { Assistant } from "./pages/Assistant";
 import { Devices } from "./pages/Devices";
 import { Settings } from "./pages/Settings";
-import { api, Device, VoiceState } from "./lib/api";
+import { api, Device, InstallProgress, VoiceState } from "./lib/api";
 
 const TITLES: Record<Page, string> = { assistant: "Assistente", devices: "Dispositivos Tuya", settings: "Configurações" };
 
@@ -19,6 +19,7 @@ export default function App() {
   const devicesRef = useRef<Device[]>([]);
   const [voiceState, setVoiceState] = useState<VoiceState>("off");
   const [partial, setPartial] = useState("");
+  const [install, setInstall] = useState<InstallProgress | null>(null);
   const [voiceError, setVoiceError] = useState<{ id: number; text: string } | null>(null);
   const [voiceCommand, setVoiceCommand] = useState<{ id: number; text: string } | null>(null);
 
@@ -57,6 +58,11 @@ export default function App() {
         if (e.payload === "listening") { setPage("assistant"); setPartial(""); }
       }),
       listen<string>("voice-partial", (e) => setPartial(e.payload)),
+      listen<InstallProgress>("voice-install", (e) => setInstall(e.payload)),
+      listen<string | null>("voice-install-done", (e) => {
+        setInstall(null);
+        if (e.payload) setVoiceError({ id: Date.now(), text: e.payload });
+      }),
       listen<string>("voice-error", (e) => setVoiceError({ id: Date.now(), text: e.payload })),
       listen<string>("voice-command", (e) => {
         setPage("assistant");
@@ -75,9 +81,9 @@ export default function App() {
         <TitleBar title={TITLES[page]} />
         <div className="content">
           {page === "assistant" && <Assistant ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
-              voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} onVoiceConsumed={() => setVoiceCommand(null)} />}
+              voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
           {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} />}
-          {page === "settings" && <Settings onSaved={() => load().catch(() => {})} />}
+          {page === "settings" && <Settings install={install} onSaved={() => load().catch(() => {})} />}
         </div>
       </main>
     </div>

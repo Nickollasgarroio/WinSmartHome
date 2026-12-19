@@ -17,7 +17,8 @@ use tauri::{AppHandle, Emitter};
 
 const VOSK_LIB_URL: &str = "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip";
 const VOSK_MODEL_URL: &str = "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip";
-const WHISPER_RELEASE_API: &str = "https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest";
+/// A release "latest" às vezes vem sem binários; os builds ficam nas releases bNNNN.
+const WHISPER_RELEASES_API: &str = "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=20";
 const WHISPER_MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
 
 const VOSK_COMMAND_TIMEOUT: Duration = Duration::from_secs(8);
@@ -40,14 +41,46 @@ const WHISPER_SERVER: &str = "whisper-server";
 pub fn lib_dir(base: &Path) -> PathBuf { base.join("lib") }
 pub fn model_dir(base: &Path) -> PathBuf { base.join("model") }
 pub fn whisper_dir(base: &Path) -> PathBuf { base.join("whisper") }
+/// Binários do whisper-server por variante: "cpu" ou "cuda".
+pub fn whisper_bin_dir(base: &Path, variant: &str) -> PathBuf { whisper_dir(base).join(variant) }
+
+/// Há placa NVIDIA com driver (o driver instala nvcuda.dll no System32).
+pub fn cuda_available() -> bool {
+    #[cfg(windows)]
+    {
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        Path::new(&root).join("System32").join("nvcuda.dll").exists()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Resolve a preferência de GPU ("auto" | "cuda" | "cpu") para a variante a usar.
+pub fn resolve_variant(pref: &str) -> &'static str {
+    match pref {
+        "cpu" => "cpu",
+        "cuda" => "cuda",
+        _ if cuda_available() => "cuda",
+        _ => "cpu",
+    }
+}
 
 pub fn is_installed(base: &Path) -> bool {
     lib_dir(base).join(LIB_NAME).exists() && model_dir(base).join(".ok").exists()
 }
 
-pub fn whisper_installed(base: &Path) -> bool {
-    let d = whisper_dir(base);
-    d.join(WHISPER_SERVER).exists() && d.join(".ok").exists()
+pub fn whisper_installed(base: &Path, variant: &str) -> bool {
+    let d = whisper_bin_dir(base, variant);
+    d.join(WHISPER_SERVER).exists() && d.join(".ok").exists() && whisper_dir(base).join("model.bin").exists()
+}
+
+/// Variante que dá pra usar agora: a preferida, senão a outra que estiver instalada.
+pub fn usable_variant(base: &Path, pref: &str) -> Option<&'static str> {
+    let want = resolve_variant(pref);
+    let other = if want == "cuda" { "cpu" } else { "cuda" };
+    [want, other].into_iter().find(|v| whisper_installed(base, v))
 }
 
 // ---------- Vosk (FFI carregado em runtime) ----------
@@ -153,16 +186,19 @@ struct Whisper {
 }
 
 impl Whisper {
-    fn start(base: &Path, language: &str) -> Result<Self, String> {
-        let dir = whisper_dir(base);
+    fn start(base: &Path, variant: &str, language: &str) -> Result<Self, String> {
+        let dir = whisper_bin_dir(base, variant);
+        let model = whisper_dir(base).join("model.bin");
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
             .map(|a| a.port())
             .map_err(|e| e.to_string())?;
-        let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4);
+        let threads = if variant == "cuda" { 4 } else { std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4) };
         let mut cmd = Command::new(dir.join(WHISPER_SERVER));
         cmd.current_dir(&dir)
-            .args(["-m", "model.bin", "--host", "127.0.0.1", "--port", &port.to_string()])
+            .arg("-m")
+            .arg(&model)
+            .args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .args(["-l", language, "-t", &threads.to_string()])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -336,6 +372,8 @@ fn to_wav_16k(samples: &[i16], rate: u32) -> Vec<u8> {
 pub struct VoiceOptions {
     pub wake_words: Vec<String>,
     pub language: String,
+    /// "auto" | "cuda" | "cpu"
+    pub gpu: String,
     /// Texto de contexto pro Whisper (nomes dos dispositivos), melhora a precisão.
     pub hints: Arc<Mutex<String>>,
 }
@@ -427,11 +465,8 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
             Err(e) => { let _ = ready_tx.send(Err(e)); return; }
         };
         // O Whisper carrega o modelo em segundo plano enquanto o app fica ouvindo.
-        let mut whisper = if whisper_installed(&base) {
-            Whisper::start(&base, &opts.language).map_err(|e| eprintln!("{e}")).ok()
-        } else {
-            None
-        };
+        let mut whisper = usable_variant(&base, &opts.gpu)
+            .and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| eprintln!("{e}")).ok());
 
         emit_state(&app, "idle");
         let preroll_len = (rate as f32 * 1.5) as usize;
@@ -654,43 +689,50 @@ pub async fn install(app: &AppHandle, base: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Whisper: whisper-server (release mais recente do whisper.cpp) + large-v3-turbo q5_0 (~550 MB).
-pub async fn install_whisper(app: &AppHandle, base: &Path) -> Result<(), String> {
+/// Whisper: whisper-server (build mais recente do whisper.cpp) + large-v3-turbo q5_0 (~550 MB).
+/// `variant` "cuda" baixa o pacote com CUDA 12 (~700 MB, já inclui as DLLs do CUDA).
+pub async fn install_whisper(app: &AppHandle, base: &Path, variant: &str) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Instalação automática disponível só no Windows por enquanto.".into());
     }
     let http = http_client()?;
-    let dir = whisper_dir(base);
+    let dir = whisper_bin_dir(base, variant);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(dir.join(".ok"));
 
     progress(app, "Procurando versão do Whisper", 0);
-    let rel: serde_json::Value = http
-        .get(WHISPER_RELEASE_API)
+    let releases: serde_json::Value = http
+        .get(WHISPER_RELEASES_API)
         .send()
         .await
         .map_err(|e| format!("GitHub: {e}"))?
         .json()
         .await
         .map_err(|e| format!("GitHub: {e}"))?;
-    let url = rel["assets"]
+    let wanted = |n: &str| {
+        if variant == "cuda" {
+            n.ends_with("x64.zip") && (n.contains("cuda-12") || n.contains("cublas-12"))
+        } else {
+            n == "whisper-bin-x64.zip"
+        }
+    };
+    let url = releases
         .as_array()
-        .and_then(|a| {
-            a.iter().find(|x| {
-                let n = x["name"].as_str().unwrap_or_default();
-                n == "whisper-bin-x64.zip" || (n.contains("bin-x64") && !n.contains("blas") && !n.contains("cublas"))
-            })
-        })
-        .and_then(|x| x["browser_download_url"].as_str())
-        .ok_or("Não encontrei o pacote do Whisper para Windows no GitHub.")?
-        .to_string();
+        .into_iter()
+        .flatten()
+        .flat_map(|r| r["assets"].as_array().cloned().unwrap_or_default())
+        .find(|a| wanted(a["name"].as_str().unwrap_or_default()))
+        .and_then(|a| a["browser_download_url"].as_str().map(String::from))
+        .ok_or("Não encontrei o pacote do Whisper para Windows no GitHub.")?;
 
-    let zip = download(app, &http, &url, "Motor Whisper").await?;
+    let stage = if variant == "cuda" { "Motor Whisper (placa de vídeo)" } else { "Motor Whisper" };
+    let zip = download(app, &http, &url, stage).await?;
     extract(&zip, &dir, true)?;
+    drop(zip);
     if !dir.join(WHISPER_SERVER).exists() {
         return Err("O pacote do Whisper não contém o whisper-server.".into());
     }
-    let model = dir.join("model.bin");
+    let model = whisper_dir(base).join("model.bin");
     if !model.exists() {
         download_to_file(app, &http, WHISPER_MODEL_URL, &model, "Modelo Whisper turbo").await?;
     }
