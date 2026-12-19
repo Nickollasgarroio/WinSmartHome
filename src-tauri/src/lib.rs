@@ -2,6 +2,7 @@ mod config;
 mod downloads;
 mod lg;
 mod log;
+mod pairing;
 mod tuya;
 mod voice;
 
@@ -298,6 +299,60 @@ async fn tuya_device_status(state: State<'_, AppState>, device_id: String) -> Re
     state.tuya.status(&cfg.tuya, &device_id).await
 }
 
+#[derive(serde::Serialize)]
+struct PairNetworks {
+    current: Option<String>,
+    networks: Vec<pairing::Network>,
+}
+
+#[tauri::command]
+async fn pair_networks() -> Result<PairNetworks, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        Ok(PairNetworks { current: pairing::current().map(|(s, _)| s), networks: pairing::scan()? })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pareia um aparelho Tuya em modo AP usando o Wi-Fi do PC. Emite `pair-progress` (texto).
+#[tauri::command]
+async fn pair_device(app: AppHandle, state: State<'_, AppState>, device_ssid: String, home_ssid: String, home_pass: String, time_zone: String) -> Result<Vec<String>, String> {
+    let cfg = state.config.lock().unwrap().tuya.clone();
+    let say = {
+        let app = app.clone();
+        move |m: &str| {
+            log::info("pareamento", m.to_string());
+            let _ = app.emit("pair-progress", m.to_string());
+        }
+    };
+    say("Pedindo um código de pareamento à Tuya…");
+    let uid = state.tuya.user_uid(&cfg).await?;
+    let (token, full) = state.tuya.pairing_token(&cfg, &uid, &time_zone).await?;
+    let say2 = say.clone();
+    tauri::async_runtime::spawn_blocking(move || pairing::run(&device_ssid, &home_ssid, &home_pass, &full, |m| say2(m)))
+        .await
+        .map_err(|e| e.to_string())??;
+    say("Esperando o aparelho entrar na sua conta (até 2 minutos)…");
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(120) {
+        tokio_sleep(4).await;
+        match state.tuya.pairing_result(&cfg, &token).await {
+            Ok((ok, _)) if !ok.is_empty() => {
+                say(&format!("Pronto: {}", ok.join(", ")));
+                return Ok(ok);
+            }
+            Ok((_, err)) if !err.is_empty() => return Err(format!("O aparelho recusou o pareamento: {}", err.join(", "))),
+            Ok(_) => {}
+            Err(e) => log::warn("pareamento", e),
+        }
+    }
+    Err("O aparelho não apareceu na conta. Confira a senha do Wi-Fi e se a rede é de 2,4 GHz, e tente de novo.".into())
+}
+
+async fn tokio_sleep(secs: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_secs(secs))).await;
+}
+
 #[tauri::command]
 fn get_logs() -> Vec<log::Entry> {
     log::entries()
@@ -421,7 +476,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now])
+        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, pair_networks, pair_device, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

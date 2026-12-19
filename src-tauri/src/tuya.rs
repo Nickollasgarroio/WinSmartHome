@@ -193,6 +193,37 @@ impl TuyaClient {
         Ok(json!({ "category": r["category"], "functions": fix(&r["functions"]), "status": fix(&r["status"]) }))
     }
 
+    /// uid do usuário Smart Life vinculado (lido de um aparelho já existente).
+    pub async fn user_uid(&self, cfg: &TuyaConfig) -> Result<String, String> {
+        let r = self.call(cfg, Method::GET, "/v1.0/iot-01/associated-users/devices?size=1", None).await?;
+        let dev = r["devices"].get(0).ok_or("Vincule sua conta Smart Life ao projeto Tuya antes de parear.")?;
+        if let Some(uid) = dev["uid"].as_str().filter(|u| !u.is_empty()) {
+            return Ok(uid.into());
+        }
+        let id = dev["id"].as_str().unwrap_or_default();
+        let d = self.call(cfg, Method::GET, &format!("/v1.0/devices/{id}"), None).await?;
+        d["uid"].as_str().map(String::from).ok_or_else(|| "Não achei o usuário da conta Smart Life.".into())
+    }
+
+    /// Token de pareamento (vale 10 min). Devolve o texto que vai para o aparelho: região + token + segredo.
+    pub async fn pairing_token(&self, cfg: &TuyaConfig, uid: &str, time_zone: &str) -> Result<(String, String), String> {
+        let body = json!({ "uid": uid, "paring_type": "AP", "time_zone_id": time_zone });
+        let r = self.call(cfg, Method::POST, "/v1.0/device/paring/token", Some(&body)).await?;
+        let token = r["token"].as_str().ok_or("A Tuya não devolveu o token de pareamento.")?.to_string();
+        let full = format!("{}{}{}", r["region"].as_str().unwrap_or("AY"), token, r["secret"].as_str().unwrap_or_default());
+        Ok((token, full))
+    }
+
+    /// Aparelhos que já entraram na conta com este token: (nomes com sucesso, erros).
+    pub async fn pairing_result(&self, cfg: &TuyaConfig, token: &str) -> Result<(Vec<String>, Vec<String>), String> {
+        let r = self.call(cfg, Method::GET, &format!("/v1.0/device/paring/tokens/{token}"), None).await?;
+        let names = |k: &str| -> Vec<String> {
+            r[k].as_array().cloned().unwrap_or_default().iter()
+                .map(|d| d["name"].as_str().or(d["id"].as_str()).unwrap_or("?").to_string()).collect()
+        };
+        Ok((names("success"), names("error")))
+    }
+
     pub async fn status(&self, cfg: &TuyaConfig, device_id: &str) -> Result<Vec<DeviceStatus>, String> {
         let r = self.call(cfg, Method::GET, &format!("/v1.0/iot-03/devices/{device_id}/status"), None).await?;
         Ok(serde_json::from_value(r).unwrap_or_default())
