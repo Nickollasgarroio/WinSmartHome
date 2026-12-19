@@ -17,7 +17,9 @@ pub struct AppConfig {
     pub hotkey: String,
     pub start_minimized: bool,
     pub voice_enabled: bool,
-    pub wake_word: String,
+    pub wake_words: Vec<String>,
+    /// Idioma do Whisper: "pt", "en", ... ou "auto"
+    pub language: String,
     pub show_on_wake: bool,
 }
 
@@ -28,7 +30,8 @@ impl Default for AppConfig {
             hotkey: "CommandOrControl+Shift+Space".into(),
             start_minimized: false,
             voice_enabled: true,
-            wake_word: "assistente".into(),
+            wake_words: ["assistente", "windows", "win", "computador"].map(String::from).to_vec(),
+            language: "pt".into(),
             show_on_wake: true,
         }
     }

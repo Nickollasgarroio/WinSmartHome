@@ -141,3 +141,28 @@ main {
   0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.5); }
   50% { box-shadow: 0 0 0 14px rgba(34, 211, 238, 0); }
 }
+
+/* Card flutuante (janela overlay) */
+.overlay-mode, .overlay-mode body, .overlay-mode #root { background: transparent !important; }
+.overlay-card {
+  height: calc(100% - 12px); margin: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 18px 22px; border-radius: 22px; text-align: center;
+  background: radial-gradient(400px 300px at 50% 30%, rgba(59, 130, 246, 0.14), transparent 70%), rgba(8, 11, 18, 0.94);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.08) inset;
+  animation: card-in 0.25s ease-out;
+}
+.overlay-card h2 { margin: 10px 0 2px; font-size: 22px; font-weight: 600; letter-spacing: -0.3px; line-height: 1.25; }
+.overlay-card p { margin: 0; color: var(--muted); font-size: 15px; }
+@keyframes card-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -8px; }
+.chips form { display: flex; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 14px; border-radius: 999px;
+  background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.35); color: var(--cyan); font-size: 14px;
+}
+.chip button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--cyan); }
+.chip button:hover { background: rgba(34, 211, 238, 0.2); }
+.chip.add { padding: 0; width: 34px; justify-content: center; }
+.panel input.chip-input { height: 34px; width: 150px; border-radius: 999px; }
+.heard { color: var(--text); }

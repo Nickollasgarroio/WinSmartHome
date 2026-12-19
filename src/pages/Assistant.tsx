@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
+import { emit } from "@tauri-apps/api/event";
 import { Orb } from "../components/Orb";
 import { api, Device, VoiceState } from "../lib/api";
 import { parseCommand } from "../lib/commands";
@@ -11,10 +12,11 @@ type Props = {
   voiceState: VoiceState;
   partial: string;
   voiceCommand: { id: number; text: string } | null;
+  voiceError: { id: number; text: string } | null;
   onVoiceConsumed: () => void;
 };
 
-export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, onVoiceConsumed }: Props) {
+export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, partial, voiceCommand, voiceError, onVoiceConsumed }: Props) {
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("Como posso ajudar?");
   const [status, setStatus] = useState("");
@@ -22,6 +24,17 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listening = voiceState === "listening";
+  const transcribing = voiceState === "transcribing";
+
+  useEffect(() => {
+    if (voiceError) setStatus(voiceError.text);
+  }, [voiceError]);
+
+  /** Mostra o resultado aqui e no card flutuante. */
+  const finish = (msg: string) => {
+    setStatus(msg);
+    emit("command-result", msg).catch(() => {});
+  };
 
   useEffect(() => {
     if (focusSignal) {
@@ -47,16 +60,16 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
       const devices = await ensureDevices();
       const res = parseCommand(cmd, devices);
       if ("error" in res) {
-        setStatus(res.error);
+        finish(res.error);
         return;
       }
       setStatus(res.summary);
       const results = await Promise.allSettled(res.actions.map((a) => api.sendCommand(a.device.id, a.code, a.value)));
       const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-      setStatus(failed.length ? `Falhou: ${String(failed[0].reason)}` : `✓ ${res.summary.replace(/^Ligando/, "Ligado").replace(/^Desligando/, "Desligado")}`);
+      finish(failed.length ? `Falhou: ${String(failed[0].reason)}` : `✓ ${res.summary.replace(/^Ligando/, "Ligado").replace(/^Desligando/, "Desligado")}`);
       onChanged();
     } catch (e) {
-      setStatus(String(e));
+      finish(String(e));
     } finally {
       setBusy(false);
     }
@@ -67,9 +80,9 @@ export function Assistant({ ensureDevices, focusSignal, onChanged, voiceState, p
 
   return (
     <section className="assistant">
-      <Orb active={busy || typing || listening} />
+      <Orb active={busy || typing || listening || transcribing} />
       <h2 className="transcript">{listening ? partial || "…" : transcript}</h2>
-      <p className="status">{listening ? "Ouvindo…" : status || idleHint}</p>
+      <p className="status">{listening ? "Ouvindo…" : transcribing ? "Entendendo…" : status || idleHint}</p>
 
       {typing && (
         <form className="cmd-input" onSubmit={(e) => { e.preventDefault(); run(text); }}>

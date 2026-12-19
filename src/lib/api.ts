@@ -6,10 +6,12 @@ export type AppConfig = {
   hotkey: string;
   start_minimized: boolean;
   voice_enabled: boolean;
-  wake_word: string;
+  wake_words: string[];
+  language: string;
   show_on_wake: boolean;
 };
-export type VoiceState = "off" | "idle" | "listening";
+export type VoiceState = "off" | "idle" | "listening" | "transcribing";
+export type VoiceStatus = { installed: boolean; whisper_installed: boolean; running: boolean };
 export type DeviceStatus = { code: string; value: unknown };
 export type Device = {
   id: string;
@@ -27,8 +29,10 @@ export const api = {
   listDevices: () => invoke<Device[]>("tuya_list_devices"),
   sendCommand: (deviceId: string, code: string, value: unknown) =>
     invoke<void>("tuya_send_command", { deviceId, code, value }),
-  voiceStatus: () => invoke<{ installed: boolean; running: boolean }>("voice_status"),
+  voiceStatus: () => invoke<VoiceStatus>("voice_status"),
   voiceInstall: () => invoke<void>("voice_install"),
+  voiceInstallWhisper: () => invoke<void>("voice_install_whisper"),
+  voiceSetHints: (hints: string) => invoke<void>("voice_set_hints", { hints }),
   voiceListenNow: () => invoke<void>("voice_listen_now"),
 };
 
@@ -65,3 +69,7 @@ export function isOn(d: Device): boolean {
 export function iconUrl(d: Device) {
   return d.icon ? (d.icon.startsWith("http") ? d.icon : `https://images.tuyaus.com/${d.icon}`) : "";
 }
+
+export const LANGUAGES: Record<string, string> = {
+  pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", de: "Alemão", it: "Italiano", auto: "Detectar automaticamente",
+};

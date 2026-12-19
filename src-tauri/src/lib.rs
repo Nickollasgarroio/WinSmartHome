@@ -4,7 +4,10 @@ mod voice;
 
 use config::AppConfig;
 use serde_json::Value;
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -18,6 +21,7 @@ struct AppState {
     tuya: tuya::TuyaClient,
     voice_dir: PathBuf,
     voice: Mutex<Option<voice::VoiceHandle>>,
+    hints: Arc<Mutex<String>>,
 }
 
 fn show_main(app: &AppHandle) {
@@ -50,35 +54,72 @@ fn register_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Card flutuante acima da taskbar (canto inferior direito da área de trabalho).
+fn show_overlay(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("overlay") else { return };
+    if let Ok(Some(m)) = w.current_monitor().or_else(|_| w.primary_monitor()) {
+        let area = m.work_area();
+        let size = w.outer_size().unwrap_or(tauri::PhysicalSize::new(380, 460));
+        let margin = (16.0 * m.scale_factor()) as i32;
+        let x = area.position.x + area.size.width as i32 - size.width as i32 - margin;
+        let y = area.position.y + area.size.height as i32 - size.height as i32 - margin;
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    let _ = w.set_always_on_top(true);
+    let _ = w.show();
+}
+
+/// Palavra-chave ouvida: se a janela principal não está à vista, mostra o card.
+fn on_wake(app: &AppHandle) {
+    let show = app.state::<AppState>().config.lock().unwrap().show_on_wake;
+    let main_visible = app
+        .get_webview_window("main")
+        .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+        .unwrap_or(false);
+    if show && !main_visible {
+        show_overlay(app);
+    }
+}
+
+fn start_voice(app: &AppHandle, wake: bool) -> Result<voice::VoiceHandle, String> {
+    let state = app.state::<AppState>();
+    let cfg = state.config.lock().unwrap().clone();
+    let opts = voice::VoiceOptions { wake_words: cfg.wake_words, language: cfg.language, hints: state.hints.clone() };
+    voice::start(app.clone(), state.voice_dir.clone(), opts, move |app| {
+        if wake {
+            on_wake(app);
+        }
+    })
+}
+
 /// (Re)inicia ou para a escuta conforme a config.
 fn apply_voice(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let cfg = state.config.lock().unwrap().clone();
+    let enabled = state.config.lock().unwrap().voice_enabled;
     let mut slot = state.voice.lock().unwrap();
     *slot = None; // para a engine anterior
-    if !cfg.voice_enabled || !voice::is_installed(&state.voice_dir) {
+    if !enabled || !voice::is_installed(&state.voice_dir) {
         let _ = app.emit("voice-state", "off");
         return Ok(());
     }
-    let show = cfg.show_on_wake;
-    let handle = voice::start(app.clone(), state.voice_dir.clone(), cfg.wake_word, move |app| {
-        if show {
-            show_main(app);
-        }
-    })?;
-    *slot = Some(handle);
+    *slot = Some(start_voice(app, true)?);
     Ok(())
 }
 
 #[derive(serde::Serialize)]
 struct VoiceStatus {
     installed: bool,
+    whisper_installed: bool,
     running: bool,
 }
 
 #[tauri::command]
 fn voice_status(state: State<AppState>) -> VoiceStatus {
-    VoiceStatus { installed: voice::is_installed(&state.voice_dir), running: state.voice.lock().unwrap().is_some() }
+    VoiceStatus {
+        installed: voice::is_installed(&state.voice_dir),
+        whisper_installed: voice::whisper_installed(&state.voice_dir),
+        running: state.voice.lock().unwrap().is_some(),
+    }
 }
 
 #[tauri::command]
@@ -89,6 +130,21 @@ async fn voice_install(app: AppHandle) -> Result<(), String> {
     apply_voice(&app)
 }
 
+#[tauri::command]
+async fn voice_install_whisper(app: AppHandle) -> Result<(), String> {
+    let dir = app.state::<AppState>().voice_dir.clone();
+    *app.state::<AppState>().voice.lock().unwrap() = None;
+    let res = voice::install_whisper(&app, &dir).await;
+    apply_voice(&app)?;
+    res
+}
+
+/// Nomes dos dispositivos, usados como contexto pelo Whisper.
+#[tauri::command]
+fn voice_set_hints(state: State<AppState>, hints: String) {
+    *state.hints.lock().unwrap() = hints;
+}
+
 /// Botão de microfone: a próxima frase vira comando (inicia a engine se preciso).
 #[tauri::command]
 fn voice_listen_now(app: AppHandle) -> Result<(), String> {
@@ -97,8 +153,7 @@ fn voice_listen_now(app: AppHandle) -> Result<(), String> {
         return Err("Instale o reconhecimento de voz em Configurações.".into());
     }
     if state.voice.lock().unwrap().is_none() {
-        let cfg = state.config.lock().unwrap().clone();
-        let h = voice::start(app.clone(), state.voice_dir.clone(), cfg.wake_word, |_| {})?;
+        let h = start_voice(&app, false)?;
         *state.voice.lock().unwrap() = Some(h);
     }
     if let Some(h) = state.voice.lock().unwrap().as_ref() {
@@ -184,6 +239,7 @@ pub fn run() {
                 tuya: tuya::TuyaClient::new(),
                 voice_dir,
                 voice: Mutex::new(None),
+                hints: Arc::new(Mutex::new(String::new())),
             });
             if let Err(e) = apply_voice(app.handle()) {
                 eprintln!("voz: {e}");
@@ -203,7 +259,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, voice_status, voice_install, voice_listen_now])
+        .invoke_handler(tauri::generate_handler![get_config, save_config, tuya_list_devices, tuya_send_command, voice_status, voice_install, voice_install_whisper, voice_set_hints, voice_listen_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

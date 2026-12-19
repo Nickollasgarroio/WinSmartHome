@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, Download, ExternalLink, Keyboard, Mic } from "lucide-react";
+import { Check, Download, ExternalLink, Keyboard, Mic, Plus, Sparkles, X } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
-import { api, AppConfig, REGIONS } from "../lib/api";
+import { api, AppConfig, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
 
 /** Converte um KeyboardEvent no formato de atalho do Tauri (ex: CommandOrControl+Shift+Space). */
 function toAccelerator(e: React.KeyboardEvent): string | null {
@@ -20,20 +20,25 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const [voice, setVoice] = useState<{ installed: boolean; running: boolean } | null>(null);
+  const [voice, setVoice] = useState<VoiceStatus | null>(null);
+  const [newWord, setNewWord] = useState("");
+  const [heard, setHeard] = useState("");
   const [install, setInstall] = useState<{ stage: string; pct: number } | null>(null);
 
   useEffect(() => {
     api.getConfig().then(setCfg);
     api.voiceStatus().then(setVoice);
-    const un = listen<{ stage: string; pct: number }>("voice-install", (e) => setInstall(e.payload));
-    return () => { un.then((f) => f()); };
+    const subs = [
+      listen<{ stage: string; pct: number }>("voice-install", (e) => setInstall(e.payload)),
+      listen<string>("voice-heard", (e) => setHeard(e.payload)),
+    ];
+    return () => subs.forEach((p) => p.then((f) => f()));
   }, []);
 
-  async function installVoice() {
+  async function installVoice(whisper: boolean) {
     setInstall({ stage: "Iniciando", pct: 0 });
     try {
-      await api.voiceInstall();
+      await (whisper ? api.voiceInstallWhisper() : api.voiceInstall());
       setVoice(await api.voiceStatus());
       setInstall(null);
     } catch (e) {
@@ -78,24 +83,70 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
       <div className="panel">
         <h3><Mic size={18} /> Voz</h3>
         <p className="hint">
-          Reconhecimento offline (Vosk): o áudio nunca sai do seu PC. Diga a palavra-chave seguida do comando,
-          ex: <b>"{cfg.wake_word || "assistente"}, acenda a luz da sala"</b>.
+          Tudo offline: o áudio nunca sai do seu PC. Diga uma palavra-chave seguida do comando,
+          ex: <b>"{cfg.wake_words[0] || "assistente"}, acenda a luz da sala"</b>.
         </p>
+
         {voice && !voice.installed && (
-          <button className="btn ghost" onClick={installVoice} disabled={!!install}>
-            <Download size={16} /> {install ? `${install.stage}… ${install.pct}%` : "Baixar reconhecimento de voz em português (~40 MB)"}
+          <button className="btn ghost" onClick={() => installVoice(false)} disabled={!!install}>
+            <Download size={16} /> 1. Baixar detector de palavra-chave (~40 MB)
           </button>
         )}
-        {install && <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>}
-        {voice?.installed && <span className="ok-line"><Check size={16} /> Reconhecimento de voz instalado{voice.running ? " · ouvindo" : ""}</span>}
+        {voice?.installed && !voice.whisper_installed && (
+          <button className="btn ghost" onClick={() => installVoice(true)} disabled={!!install}>
+            <Sparkles size={16} /> 2. Baixar Whisper turbo — transcrição precisa (~550 MB)
+          </button>
+        )}
+        {install && (
+          <>
+            <span className="hint">{install.stage}… {install.pct}%</span>
+            <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>
+          </>
+        )}
+        {voice?.installed && (
+          <span className="ok-line">
+            <Check size={16} /> Palavra-chave: Vosk{voice.whisper_installed ? " · Transcrição: Whisper turbo" : " · Transcrição: Vosk (básica)"}
+            {voice.running ? " · ouvindo" : ""}
+          </span>
+        )}
+
         <label className="check">
           <input type="checkbox" checked={cfg.voice_enabled} onChange={(e) => setCfg({ ...cfg, voice_enabled: e.target.checked })} />
-          Ficar ouvindo a palavra-chave
+          Ficar ouvindo as palavras-chave
         </label>
-        <label>Palavra-chave<input value={cfg.wake_word} onChange={(e) => setCfg({ ...cfg, wake_word: e.target.value })} placeholder="assistente" /></label>
+
+        <label>Palavras-chave</label>
+        <div className="chips">
+          {cfg.wake_words.map((w) => (
+            <span key={w} className="chip">
+              {w}
+              <button onClick={() => setCfg({ ...cfg, wake_words: cfg.wake_words.filter((x) => x !== w) })} aria-label={`Remover ${w}`}><X size={13} /></button>
+            </span>
+          ))}
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const w = newWord.trim().toLowerCase();
+            if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
+            setNewWord("");
+          }}>
+            <input className="chip-input" value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="nova palavra" />
+            <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
+          </form>
+        </div>
+        <p className="hint">
+          Use uma palavra só por item. Se uma palavra não dispara, veja aqui como o detector escuta você e adicione essa grafia:
+          <br />Ouvi: <b className="heard">{heard || "—"}</b>
+        </p>
+
+        <label>
+          Idioma da transcrição
+          <select value={cfg.language} onChange={(e) => setCfg({ ...cfg, language: e.target.value })}>
+            {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
         <label className="check">
           <input type="checkbox" checked={cfg.show_on_wake} onChange={(e) => setCfg({ ...cfg, show_on_wake: e.target.checked })} />
-          Mostrar a janela ao ouvir a palavra-chave
+          Mostrar card flutuante quando o app estiver fechado ou minimizado
         </label>
       </div>
 

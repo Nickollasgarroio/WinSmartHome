@@ -19,6 +19,7 @@ export default function App() {
   const devicesRef = useRef<Device[]>([]);
   const [voiceState, setVoiceState] = useState<VoiceState>("off");
   const [partial, setPartial] = useState("");
+  const [voiceError, setVoiceError] = useState<{ id: number; text: string } | null>(null);
   const [voiceCommand, setVoiceCommand] = useState<{ id: number; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -27,6 +28,8 @@ export default function App() {
       const d = await api.listDevices();
       devicesRef.current = d;
       setDevices(d);
+      // Contexto pro Whisper: palavras de comando + nomes dos dispositivos
+      api.voiceSetHints(`Acenda, apague, ligue, desligue, abra, feche. ${d.map((x) => x.name).join(", ")}.`).catch(() => {});
       setError(null);
       setConnected(true);
       return d;
@@ -54,6 +57,7 @@ export default function App() {
         if (e.payload === "listening") { setPage("assistant"); setPartial(""); }
       }),
       listen<string>("voice-partial", (e) => setPartial(e.payload)),
+      listen<string>("voice-error", (e) => setVoiceError({ id: Date.now(), text: e.payload })),
       listen<string>("voice-command", (e) => {
         setPage("assistant");
         setVoiceCommand({ id: Date.now(), text: e.payload });
@@ -71,7 +75,7 @@ export default function App() {
         <TitleBar title={TITLES[page]} />
         <div className="content">
           {page === "assistant" && <Assistant ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
-              voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} onVoiceConsumed={() => setVoiceCommand(null)} />}
+              voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} onVoiceConsumed={() => setVoiceCommand(null)} />}
           {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} />}
           {page === "settings" && <Settings onSaved={() => load().catch(() => {})} />}
         </div>

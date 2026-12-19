@@ -1,12 +1,19 @@
 import { useEffect, useRef } from "react";
+import { listen } from "@tauri-apps/api/event";
 
 const SIZE = 440;
 
 /** Orbe animado: ondas mais intensas quando `active`. */
-export function Orb({ active }: { active: boolean }) {
+export function Orb({ active, size = SIZE }: { active: boolean; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const levelRef = useRef(0);
+
+  useEffect(() => {
+    const un = listen<number>("voice-level", (e) => { levelRef.current = e.payload; });
+    return () => { un.then((f) => f()); };
+  }, []);
 
   useEffect(() => {
     const c = ref.current!;
@@ -16,10 +23,14 @@ export function Orb({ active }: { active: boolean }) {
     c.height = SIZE * dpr;
     ctx.scale(dpr, dpr);
     let amp = 0.4;
+    let level = 0;
     let raf = 0;
 
     const draw = (t: number) => {
-      amp += ((activeRef.current ? 1 : 0.4) - amp) * 0.05;
+      // sobe rápido com a voz, desce devagar
+      const target = levelRef.current;
+      level += (target - level) * (target > level ? 0.35 : 0.08);
+      amp += ((activeRef.current ? 0.75 + level * 1.6 : 0.4) - amp) * 0.12;
       const cx = SIZE / 2;
       const r = SIZE / 2 - 24;
       ctx.clearRect(0, 0, SIZE, SIZE);
@@ -44,7 +55,7 @@ export function Orb({ active }: { active: boolean }) {
           const env = Math.exp(-nx * nx * 2.4);
           const y =
             Math.sin(nx * 3.1 + t * 0.0015 + p * 2.6) * env * r * 0.26 * amp * (0.35 + p * 0.65) +
-            Math.sin(nx * 7 - t * 0.0011 + p * 4) * env * r * 0.04 * amp;
+            Math.sin(nx * 7 - t * 0.0011 + p * 4) * env * r * (0.04 + level * 0.08) * amp;
           if (x === -r) ctx.moveTo(cx + x, cx + y);
           else ctx.lineTo(cx + x, cx + y);
         }
@@ -61,7 +72,7 @@ export function Orb({ active }: { active: boolean }) {
       rim.addColorStop(1, "#a855f7");
       ctx.save();
       ctx.shadowColor = "#3b82f6";
-      ctx.shadowBlur = 28 + 14 * amp;
+      ctx.shadowBlur = 24 + 30 * level + 10 * amp;
       ctx.strokeStyle = rim;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -75,5 +86,5 @@ export function Orb({ active }: { active: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <canvas ref={ref} className="orb" style={{ width: SIZE, height: SIZE }} />;
+  return <canvas ref={ref} className="orb" style={{ width: size, height: size }} />;
 }
