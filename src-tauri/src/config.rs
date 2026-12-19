@@ -32,12 +32,12 @@ impl Default for AppConfig {
         Self {
             tuya: TuyaConfig { region: "us".into(), ..Default::default() },
             hotkey: "CommandOrControl+Shift+Space".into(),
-            start_minimized: false,
+            start_minimized: true,
             voice_enabled: true,
             wake_words: ["assistente", "windows", "win", "computador"].map(String::from).to_vec(),
             language: "pt".into(),
             gpu: "auto".into(),
-            autostart: false,
+            autostart: true,
             show_on_wake: true,
         }
     }

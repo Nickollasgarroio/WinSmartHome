@@ -189,6 +189,16 @@ fn voice_listen_now(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Registra/remove o início com o Windows. Em modo dev não registra: o exe de debug
+/// depende do servidor do Vite e falharia no login.
+fn apply_autostart(app: &AppHandle, enabled: bool) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let al = app.autolaunch();
+    let _ = if enabled { al.enable() } else { al.disable() };
+}
+
 #[tauri::command]
 fn get_config(state: State<AppState>) -> AppConfig {
     state.config.lock().unwrap().clone()
@@ -199,8 +209,7 @@ fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Res
     register_hotkey(&app, &config.hotkey)?;
     config.save(&state.path)?;
     state.tuya.reset_token();
-    let autostart = app.autolaunch();
-    let _ = if config.autostart { autostart.enable() } else { autostart.disable() };
+    apply_autostart(&app, config.autostart);
     let gpu_changed = state.config.lock().unwrap().gpu != config.gpu;
     *state.config.lock().unwrap() = config;
     apply_voice(&app)?;
@@ -270,6 +279,7 @@ pub fn run() {
                 eprintln!("{e}");
             }
             let start_minimized = config.start_minimized;
+            apply_autostart(app.handle(), config.autostart);
             let voice_dir = app.path().app_data_dir()?.join("voice");
             app.manage(AppState {
                 config: Mutex::new(config),
