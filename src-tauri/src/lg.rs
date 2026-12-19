@@ -69,8 +69,8 @@ impl LgClient {
             let code = v["error"]["code"].as_str().unwrap_or_default();
             let msg = v["error"]["message"].as_str().unwrap_or("erro desconhecido");
             let hint = match code {
-                "1218" | "1219" | "1222" => " (token inválido ou expirado, gere outro em connect-pat.lgthinq.com)",
-                "2304" | "1306" => " (aparelho desligado da rede)",
+                "1218" | "1219" => " (token inválido ou expirado, gere outro em connect-pat.lgthinq.com)",
+                "1222" | "2304" | "1306" => " (aparelho sem conexão com a LG: confira o Wi-Fi dele no app LG ThinQ)",
                 _ => "",
             };
             let err = format!("LG ThinQ {status} {code}: {msg}{hint}");
