@@ -64,7 +64,7 @@ fn show_overlay(app: &AppHandle) {
     let Some(w) = app.get_webview_window("overlay") else { return };
     if let Ok(Some(m)) = w.current_monitor().or_else(|_| w.primary_monitor()) {
         let area = m.work_area();
-        let size = w.outer_size().unwrap_or(tauri::PhysicalSize::new(380, 460));
+        let size = w.outer_size().unwrap_or(tauri::PhysicalSize::new(440, 112));
         let margin = (16.0 * m.scale_factor()) as i32;
         let x = area.position.x + area.size.width as i32 - size.width as i32 - margin;
         let y = area.position.y + area.size.height as i32 - size.height as i32 - margin;

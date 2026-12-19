@@ -51,9 +51,11 @@ export function Overlay() {
 
   return (
     <div className="overlay-card" data-tauri-drag-region>
-      <Orb active={state === "listening" || state === "transcribing"} size={230} />
-      <h2>{text || "…"}</h2>
-      <p>{status}</p>
+      <Orb active={state === "listening" || state === "transcribing"} size={84} />
+      <div className="overlay-text" data-tauri-drag-region>
+        <h2>{text || "…"}</h2>
+        <p>{status}</p>
+      </div>
     </div>
   );
 }
