@@ -1,3 +1,4 @@
+import { Check, CircleAlert, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Page, Sidebar } from "./components/Sidebar";
@@ -14,6 +15,7 @@ import { log } from "./lib/logger";
 const TITLES: Record<Page, string> = { assistant: "Assistente", home: "Casa", devices: "Dispositivos", console: "Console", settings: "Configurações" };
 
 export default function App() {
+  const [guided, setGuided] = useState(false);
   const [page, setPage] = useState<Page>("assistant");
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(false);
@@ -23,10 +25,16 @@ export default function App() {
   const devicesRef = useRef<Device[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const roomsRef = useRef<Room[]>([]);
+  const [pair, setPair] = useState<{ state: "running" | "success" | "error"; text: string } | null>(null);
   const [panel, setPanel] = useState<Device | null>(null);
 
   useEffect(() => {
-    api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); });
+    api.getConfig().then((c) => {
+      if (!localStorage.setupDone && !c.tuya.access_id && !c.lg.token) {
+        setGuided(true);
+        setPage("settings");
+      }
+      roomsRef.current = c.rooms; setRooms(c.rooms); });
   }, []);
 
   const saveRooms = useCallback(async (r: Room[]) => {
@@ -75,6 +83,7 @@ export default function App() {
       setFocusSignal((n) => n + 1);
     });
     const subs = [
+      listen<string>("pair-progress", (e) => setPair((p) => p?.state === "running" ? { ...p, text: e.payload } : p)),
       un,
       listen<VoiceState>("voice-state", (e) => {
         setVoiceState(e.payload);
@@ -95,6 +104,36 @@ export default function App() {
     return () => { subs.forEach((p) => p.then((f) => f())); };
   }, [load]);
 
+  async function startPair(device: string, home: string, password: string, modern: boolean) {
+    setPair({ state: "running", text: "Iniciando pareamento…" });
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+      const names = await api.pairDevice(device, home, password, tz, modern);
+      try {
+        await load();
+        setPair({ state: "success", text: "Dispositivo adicionado: " + names.join(", ") });
+      } catch {
+        setPair({ state: "success", text: "Pareamento confirmado. Atualize a lista de dispositivos." });
+      }
+    } catch (e) {
+      log("error", "pareamento", String(e));
+      setPair({ state: "running", text: "Conferindo a lista de dispositivos…" });
+      await load().catch(() => {});
+      setPair({ state: "error", text: String(e) });
+    }
+  }
+
+  async function removeDevice(id: string) {
+    await api.removeDevice(id);
+    update(devicesRef.current.filter((d) => d.id !== id));
+    roomsRef.current = roomsRef.current.map((room) => ({
+      ...room, device_ids: room.device_ids.filter((deviceId) => deviceId !== id),
+    }));
+    setRooms(roomsRef.current);
+    setPanel(null);
+    load().catch(() => {});
+  }
+
   const update = (d: Device[]) => { devicesRef.current = d; setDevices(d); };
 
   return (
@@ -106,11 +145,18 @@ export default function App() {
           {page === "assistant" && <Assistant rooms={rooms} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
           {page === "home" && <Home devices={devices} rooms={rooms} saveRooms={saveRooms} openDevice={setPanel} reload={() => load().catch(() => {})} />}
-          {page === "devices" && <Devices devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} openDevice={setPanel} />}
+          {page === "devices" && <Devices pairing={pair?.state === "running"} onPair={startPair} devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} openDevice={setPanel} />}
           {page === "console" && <Console />}
-          {page === "settings" && <Settings install={install} onSaved={() => { load().catch(() => {}); api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); }); }} />}
-          {panel && <DevicePanel device={panel} onClose={() => setPanel(null)} onChange={(nd) => update(devicesRef.current.map((x) => (x.id === nd.id ? nd : x)))} />}
+          {page === "settings" && <Settings guided={guided} complete={() => { localStorage.setupDone = "1"; setGuided(false); setPage("assistant"); }} install={install} onSaved={() => { load().catch(() => {}); api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); }); }} />}
+          {panel && <DevicePanel device={panel} onRemove={removeDevice} onClose={() => setPanel(null)} onChange={(nd) => update(devicesRef.current.map((x) => (x.id === nd.id ? nd : x)))} />}
         </div>
+        {pair && (
+          <div className={"pair-status " + pair.state} role={pair.state === "error" ? "alert" : "status"}>
+            {pair.state === "running" ? <Loader2 className="spin" size={18} /> : pair.state === "success" ? <Check size={18} /> : <CircleAlert size={18} />}
+            <span>{pair.text}</span>
+            {pair.state !== "running" && <button className="icon-btn" aria-label="Fechar aviso" onClick={() => setPair(null)}><X size={16} /></button>}
+          </div>
+        )}
       </main>
     </div>
   );

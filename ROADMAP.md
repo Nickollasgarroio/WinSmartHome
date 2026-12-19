@@ -3,31 +3,47 @@
 Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026-12-19.
 
 ## Fase 1: Controle completo de dispositivos
-- [ ] Brilho em % por voz e slider ("luz da sala em 50%", "aumenta a luz")
-- [ ] Cor da luz por voz (cores em vários idiomas) e seletor de cor
-- [ ] Temperatura do branco (quente ↔ fria)
-- [ ] Cenas/efeitos suportados pela lâmpada ("modo festa", "modo leitura")
-- [ ] Painel de detalhes do dispositivo com todos os controles
-- [ ] Grupos/cômodos (aba Casa), "apaga a sala"
-- [ ] Consultar estado ("a luz da sala está ligada?")
-- [ ] Ar-condicionado / termostato ("ar em 22 graus")
-- [ ] Cortina em % ("abre a cortina pela metade")
+- [x] Brilho em % por voz e slider ("luz da sala em 50%", "aumenta a luz")
+- [x] Cor da luz por voz (cores em vários idiomas) e seletor de cor
+- [x] Temperatura do branco (quente ↔ fria)
+- [x] Cenas/efeitos suportados pela lâmpada ("modo festa", "modo leitura")
+- [x] Cenas de fitas dreamcolor (dreamlight_scene_mode) com catálogo próprio e cópia da cena atual
+- [ ] Editor de padrões próprios para fitas (cores, quantidade, modo, velocidade, brilho, segmentos e direção), além do que o Smart Life oferece
+- [ ] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
+- [x] Painel de detalhes do dispositivo com todos os controles
+- [x] Grupos/cômodos (aba Casa), "apaga a sala"
+- [x] Consultar estado ("a luz da sala está ligada?")
+- [x] Ar-condicionado / termostato ("ar em 22 graus")
+- [x] Cortina em % ("abre a cortina pela metade")
 
-## Fase 1.5: Outras marcas (conectores)
+- [x] Pareamento Tuya pelo PC (modo AP, seleção em duas etapas e detecção de redes abertas no Windows em português) ou pelo celular
+- [x] Exclusão Tuya com confirmação e limpeza dos cômodos
+- [x] Exibir recusas da Tuya e repetir leituras após falha de conexão e atualizar a lista ao final do pareamento
+- [x] Seleção visual de aparelhos nos cômodos e pareamento em segundo plano com status global
+- [ ] Buscar imagens genéricas com licença para redistribuição por categoria (lâmpada, abajur, tomada, interruptor, ar-condicionado, cortina, ventilador, sensor e câmera)
+- [x] Simular recepção UDP e recuperação HTTP com lâmpada virtual local
+- [ ] Validar pareamento, exclusão e novo pareamento em aparelho real e concluir testes físicos da Fase 1
+
+## Fase 1.5: Outras marcas (novos conectores em pausa)
 - [x] LG ThinQ (token pessoal): ar-condicionado com liga/desliga, temperatura, modo e vento
-- [ ] Samsung SmartThings
-- [ ] Google (Assistant SDK, comandos em texto)
+- [ ] Samsung SmartThings — listar dispositivos e consultar estados com acesso de leitura antes de habilitar comandos. Usar OAuth para acesso contínuo.
+- [ ] Google Home — avaliar acesso no Windows ou via ponte
 - [ ] Philips Hue, TP-Link Tapo/Kasa, Sonoff/eWeLink (rede local)
-- [ ] Xiaomi, Govee, Shelly, Yeelight, Wiz
+- [ ] Xiaomi, Govee, Shelly, Yeelight, WiZ
 - [ ] Home Assistant como ponte opcional
 - [ ] Matter
 
-## Fase 2: Onboarding e assistente
+## Fase 2: Onboarding e assistente (em andamento)
+- [x] Guia inicial de contas, voz, Ollama e preferências
+- [x] Sugestões de iluminação via Ollama com confirmação (energia, brilho e modos estáticos)
+- [x] Perguntas avulsas ao Ollama instalado via /api/generate
+- [x] Instalar, iniciar e desinstalar o Ollama e escolher, baixar e remover modelos pelo app (falta teste real)
+- [x] Whisper sob demanda e encerrado junto com o app (economia de ~500 MB por processo)
 - [ ] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
 - [ ] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável
 - [ ] IA opcional: Ollama local (padrão) ou Gemini / Groq com chave gratuita
-- [ ] IA entende pedidos livres ("clima de cinema na sala") e responde perguntas gerais
-- [ ] Hora e data
+- [ ] IA interpreta comandos em linguagem natural e entende pedidos livres ("clima de cinema na sala") e responde perguntas gerais
+- [x] Hora e data
 - [ ] Clima atual e previsão (Open-Meteo, sem chave)
 - [ ] Notícias por RSS configurável, resumidas pela IA
 
@@ -53,3 +69,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 ## Fase 5: Open source e outras plataformas
 - [ ] Licença, guia de contribuição, CI e releases automáticas
 - [ ] Builds para macOS e Linux
+
+## Validação Tuya
+- [x] Cliente experimental TuyaOpen AP sem PIN com simulação TLS local
+- [ ] Validar com firmware físico e definir distribuição do runtime para Windows

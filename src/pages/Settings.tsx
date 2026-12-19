@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Check, Cpu, Download, ExternalLink, Keyboard, Mic, Power, Settings2 } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
+import { OllamaManager } from "../components/OllamaManager";
 import { api, AppConfig, InstallProgress, LANGUAGES, REGIONS, VoiceStatus } from "../lib/api";
 
-type Tab = "voice" | "tuya" | "general";
+type Tab = "voice" | "ai" | "tuya" | "general";
 const LG_COUNTRIES: Record<string, string> = {
   BR: "Brasil", PT: "Portugal", US: "Estados Unidos", AR: "Argentina", CL: "Chile", CO: "Colômbia", MX: "México", PE: "Peru",
   UY: "Uruguai", PY: "Paraguai", CA: "Canadá", ES: "Espanha", FR: "França", DE: "Alemanha", IT: "Itália", GB: "Reino Unido",
@@ -11,6 +12,7 @@ const LG_COUNTRIES: Record<string, string> = {
 const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
   { id: "voice", label: "Voz", icon: Mic },
   { id: "tuya", label: "Contas", icon: Cpu },
+  { id: "ai", label: "IA", icon: Cpu },
   { id: "general", label: "Geral", icon: Settings2 },
 ];
 
@@ -29,8 +31,12 @@ const WAKE_PRESETS = ["assistente", "windows", "win", "computador", "jarvis", "c
 
 const VARIANT_LABEL = { cuda: "placa de vídeo (CUDA)", cpu: "processador (CPU)" };
 
-export function Settings({ onSaved, install }: { onSaved: () => void; install: InstallProgress | null }) {
-  const [tab, setTab] = useState<Tab>("voice");
+export function Settings({ onSaved, install, guided, complete }: { guided: boolean; complete: () => void; onSaved: () => void; install: InstallProgress | null }) {
+  const [tab, setTab] = useState<Tab>(guided ? "tuya" : "voice");
+  const steps: Tab[] = ["tuya", "voice", "ai", "general"];
+  const step = steps.indexOf(tab);
+  const [model, setModel] = useState(localStorage.ollamaModel || "");
+  const [saving, setSaving] = useState(false);
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -57,13 +63,18 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
 
   async function save() {
     try {
+      setSaving(true);
       await api.saveConfig(cfg!);
+      localStorage.ollamaModel = model.trim();
+      if (guided) { complete(); onSaved(); return; }
       const devs = await api.listDevices().catch(() => null);
       setMsg({ ok: true, text: devs ? `Salvo! Tuya conectada com ${devs.length} dispositivos.` : "Salvo!" });
       refreshVoice();
     } catch (e) {
-      setMsg({ ok: false, text: String(e) });
+      setSaving(false);
+      return setMsg({ ok: false, text: String(e) });
     }
+    setSaving(false);
     onSaved();
   }
 
@@ -71,7 +82,11 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
 
   return (
     <section className="settings">
-      <div className="tabs">
+      {guided && <div className="actions">
+        <strong>Configuração inicial · {step + 1} de 4 · {TABS.find(t => t.id === tab)?.label}</strong>
+        <button className="btn" disabled={saving} onClick={complete}>Pular sem salvar</button>
+      </div>}
+      <div className="tabs" style={guided ? { display: "none" } : undefined}>
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
             <Icon size={16} /> {label}
@@ -79,6 +94,11 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
         ))}
       </div>
 
+      {tab === "ai" && <div className="panel">
+        <h3>Ollama · opcional</h3>
+        <OllamaManager model={model} setModel={(m) => { setModel(m); localStorage.ollamaModel = m; }} />
+        <p>O Ollama recebe o pedido e os nomes das luzes e cômodos com iluminação. Confirme a sugestão antes de aplicar. Sem modelo selecionado, a IA fica desativada. Os comandos de dispositivos, a hora e a data continuam disponíveis.</p>
+      </div>}
       {tab === "voice" && (
         <>
           <div className="panel">
@@ -238,7 +258,10 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
 
       <div className="actions">
         {msg && <span className={msg.ok ? "ok" : "err"}>{msg.ok && <Check size={16} />} {msg.text}</span>}
-        <button className="btn primary" onClick={save}>Salvar</button>
+        {guided && step > 0 && <button className="btn" disabled={saving} onClick={() => setTab(steps[step - 1])}>Voltar</button>}
+        {guided && step < steps.length - 1
+          ? <button className="btn primary" onClick={() => setTab(steps[step + 1])}>Continuar</button>
+          : <button className="btn primary" disabled={saving} onClick={save}>{guided ? "Salvar e concluir" : "Salvar"}</button>}
       </div>
     </section>
   );

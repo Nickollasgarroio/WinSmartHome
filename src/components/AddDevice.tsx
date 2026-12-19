@@ -1,40 +1,51 @@
 import { useEffect, useRef, useState } from "react";
 import { Bluetooth, Laptop, Loader2, RefreshCw, Smartphone, Sparkles, Wifi, X } from "lucide-react";
-import { listen } from "@tauri-apps/api/event";
+
 import { api, Device, WifiNetwork } from "../lib/api";
-import { log } from "../lib/logger";
+export type StartPair = (device: string, home: string, password: string, modern: boolean) => void;
 
 /**
  * Pareamento de dispositivos novos (Tuya), de dois jeitos:
  * - Pelo PC: o aparelho em modo AP (pisca devagar) cria uma rede própria; o PC entra nela e manda o Wi-Fi da casa.
  * - Pelo celular: app Smart Life. A conta está vinculada ao projeto, então o aparelho aparece aqui sozinho.
  */
-export function AddDevice({ devices, onClose, onFound }: { devices: Device[]; onClose: () => void; onFound: (d: Device[]) => void }) {
+export function AddDevice({ devices, onClose, onFound, onPair }: { onPair: StartPair; devices: Device[]; onClose: () => void; onFound: (d: Device[]) => void }) {
   const [mode, setMode] = useState<"pc" | "phone">("pc");
+  const [leaving, setLeaving] = useState(false);
   return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-x" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+    <div className="modal-bg" onClick={() => setLeaving(true)}>
+      {leaving && (
+        <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
+          <h3 id="leave-title">Sair da configuração?</h3>
+          <span className="hint">Se sair, você perderá as escolhas desta etapa.</span>
+          <div className="pair-actions">
+            <button className="btn ghost danger" onClick={onClose}>Sair</button>
+            <button className="btn primary" autoFocus onClick={() => setLeaving(false)}>Continuar configuração</button>
+          </div>
+        </div>
+      )}
+      <div className="modal" style={leaving ? { display: "none" } : undefined} onClick={(e) => e.stopPropagation()}>
+        <button className="modal-x" onClick={() => setLeaving(true)} aria-label="Fechar"><X size={18} /></button>
         <h3><Sparkles size={18} /> Adicionar dispositivo</h3>
         <div className="tabs">
           <button className={mode === "pc" ? "active" : ""} onClick={() => setMode("pc")}><Laptop size={16} /> Pelo PC</button>
           <button className={mode === "phone" ? "active" : ""} onClick={() => setMode("phone")}><Smartphone size={16} /> Pelo celular</button>
         </div>
-        {mode === "pc" ? <PairByPc onFound={onFound} /> : <PairByPhone devices={devices} onFound={onFound} />}
+        {mode === "pc" ? <PairByPc onPair={onPair} /> : <PairByPhone devices={devices} onFound={onFound} />}
       </div>
     </div>
   );
 }
 
-function PairByPc({ onFound }: { onFound: (d: Device[]) => void }) {
+function PairByPc({ onPair }: { onPair: StartPair }) {
   const [nets, setNets] = useState<WifiNetwork[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [deviceNet, setDeviceNet] = useState("");
   const [home, setHome] = useState("");
+  const [modern, setModern] = useState(true);
   const [pass, setPass] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState("");
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [result, setResult] = useState<string | null>(null);
 
   async function scan() {
     setScanning(true);
@@ -42,11 +53,17 @@ function PairByPc({ onFound }: { onFound: (d: Device[]) => void }) {
     try {
       const r = await api.pairNetworks();
       setNets(r.networks);
-      if (r.current && !home) setHome(r.current);
-      const dev = r.networks.find((n) => n.device);
-      if (dev && !deviceNet) setDeviceNet(dev.ssid);
+      const devices = r.networks.filter((n) => n.open);
+      const selected = devices.find((n) => n.ssid === deviceNet)?.ssid ?? "";
+      setDeviceNet(selected);
+      if (!selected) setStep(1);
+      const homes = r.networks.filter((n) => n.ssid !== selected && !n.device);
+      const nextHome = homes.find((n) => n.ssid === home)?.ssid
+        ?? homes.find((n) => n.ssid === r.current)?.ssid ?? "";
+      if (nextHome !== home) setPass("");
+      setHome(nextHome);
     } catch (e) {
-      setResult({ ok: false, text: String(e) });
+      setResult(String(e));
     } finally {
       setScanning(false);
     }
@@ -54,60 +71,56 @@ function PairByPc({ onFound }: { onFound: (d: Device[]) => void }) {
 
   useEffect(() => {
     scan();
-    const un = listen<string>("pair-progress", (e) => setProgress(e.payload));
-    return () => { un.then((f) => f()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function pair() {
-    setBusy(true);
-    setResult(null);
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
-      const names = await api.pairDevice(deviceNet, home, pass, tz);
-      setResult({ ok: true, text: `Adicionado: ${names.join(", ")}` });
-      onFound(await api.listDevices());
-    } catch (e) {
-      log("error", "pareamento", String(e));
-      setResult({ ok: false, text: String(e) });
-    } finally {
-      setBusy(false);
-      setProgress("");
-    }
-  }
-
-  const homeNets = (nets ?? []).filter((n) => !n.device);
+  const options = (nets ?? []).filter((n) => step === 1 ? n.open : !n.device && n.ssid !== deviceNet);
+  const selected = options.find((n) => n.ssid === (step === 1 ? deviceNet : home));
   return (
     <>
-      <ol className="steps">
-        <li><Sparkles size={18} /> Coloque o aparelho em modo de pareamento <b>piscando devagar</b> (geralmente liga/desliga 3× até piscar rápido, e mais 3× até piscar devagar).</li>
-        <li><Wifi size={18} /> Escolha a rede do aparelho, o Wi-Fi da casa (2,4 GHz) e a senha. O PC sai do Wi-Fi por alguns segundos e volta sozinho.</li>
-      </ol>
+      <p className="hint">{step === 1
+        ? "1 de 2. Coloque o aparelho em modo AP (piscando devagar). Escolha apenas a rede aberta criada por ele."
+        : "2 de 2. Escolha uma rede de 2,4 GHz. O PC vai se conectar a " + deviceNet + " e depois voltar à rede original."}</p>
       <label>
-        Rede do aparelho
+        {step === 1 ? "Rede do aparelho" : "Wi-Fi da casa"}
         <div className="row">
-          <select value={deviceNet} onChange={(e) => setDeviceNet(e.target.value)} disabled={busy}>
-            <option value="">{nets === null ? "Procurando…" : "Escolha a rede do aparelho"}</option>
-            {(nets ?? []).filter((n) => n.device || n.open).map((n) => (
-              <option key={n.ssid} value={n.ssid}>{n.ssid}{n.device ? " (aparelho)" : ""} · {n.signal}%</option>
-            ))}
+          <select disabled={scanning} value={selected?.ssid ?? ""} onChange={(e) => {
+            setResult(null);
+            setPass("");
+            if (step === 1) setDeviceNet(e.target.value);
+            else setHome(e.target.value);
+          }}>
+            <option value="">{scanning ? "Procurando…" : options.length ? "Selecione uma rede" : "Nenhuma rede encontrada"}</option>
+            {options.map((n) => <option key={n.ssid} value={n.ssid}>
+              {n.ssid}{n.device ? " (aparelho)" : ""} · {n.signal}%{n.band24 ? " · 2,4 GHz" : ""}
+            </option>)}
           </select>
-          <button className="btn ghost" onClick={scan} disabled={scanning || busy} title="Procurar de novo">
+          <button className="btn ghost" onClick={scan} disabled={scanning} title="Atualizar redes">
             <RefreshCw size={16} className={scanning ? "spin" : ""} />
           </button>
         </div>
       </label>
-      <label>
-        Wi-Fi da casa
-        <input list="home-nets" value={home} onChange={(e) => setHome(e.target.value)} disabled={busy} />
-        <datalist id="home-nets">{homeNets.map((n) => <option key={n.ssid} value={n.ssid} />)}</datalist>
-      </label>
-      <label>Senha do Wi-Fi<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} disabled={busy} /></label>
-      <button className="btn primary" onClick={pair} disabled={busy || !deviceNet || !home}>
-        {busy ? <Loader2 size={16} className="spin" /> : <Wifi size={16} />} {busy ? "Pareando…" : "Parear"}
-      </button>
-      {progress && <div className="scan"><Loader2 size={18} className="spin" /> {progress}</div>}
-      {result && <div className={result.ok ? "found" : "alert"}>{result.ok ? "✓ " : ""}{result.text}</div>}
+      {step === 1 ? (
+        <button className="btn primary" disabled={scanning || !selected} onClick={() => setStep(2)}>Continuar</button>
+      ) : (
+        <>
+          <label>Protocolo do aparelho
+            <select value={modern ? "tls" : "udp"} onChange={e => setModern(e.target.value === "tls")}>
+              <option value="tls">TuyaOpen AP sem PIN (experimental)</option>
+              <option value="udp">AP antigo (UDP sem criptografia)</option>
+            </select>
+          </label>
+          <small className="hint">Confira se a rede pertence ao seu aparelho. O modo experimental usa uma chave compartilhada e não identifica o aparelho individualmente.</small>
+          {selected && !selected.open && <label>Senha do Wi-Fi<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} disabled={scanning} /></label>}
+          <div className="pair-actions">
+            <button type="button" className="btn ghost" disabled={scanning} onClick={() => { setStep(1); setPass(""); setResult(null); }}>Voltar</button>
+            <button className="btn primary" onClick={() => onPair(deviceNet, home, selected?.open ? "" : pass, modern)} disabled={scanning || !selected || (!selected.open && !pass)}>
+              <Wifi size={16} /> Parear em segundo plano
+            </button>
+          </div>
+        </>
+      )}
+      {result && <div className="alert" role="alert">{result}</div>}
     </>
   );
 }

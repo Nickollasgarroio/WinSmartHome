@@ -8,7 +8,7 @@ import { EFFECTS, Intent } from "./devices";
 export type Parsed =
   | { kind: "action"; intent: Intent; targets: Device[]; summary: string }
   | { kind: "query"; targets: Device[] }
-  | { error: string };
+  | { error: string; unknownCommand?: boolean };
 
 /** Minúsculas, sem acentos (á→a, ö→o, ñ→n…). Mantém números, % e ?. */
 export const norm = (s: string) =>
@@ -198,16 +198,52 @@ function describe(intent: Intent, names: string): string {
   return `${names}: ${parts.join(", ")}`;
 }
 
+export function lightGroups(devices: Device[], rooms: Room[]) {
+  const lights = devices.filter(d => LIGHT_CATEGORIES.includes(d.category));
+  return [
+    ...rooms.map(r => ({ name: "Luzes de " + r.name, targets: lights.filter(d => r.device_ids.includes(d.id)) })),
+    ...lights.map(d => ({ name: d.name, targets: [d] })),
+  ].filter(g => g.targets.length);
+}
+
+export function readSuggestion(raw: string, groups: ReturnType<typeof lightGroups>) {
+  const invalid = "Não consegui interpretar o pedido. Informe a luz ou o cômodo e o ajuste desejado.";
+  let data;
+  try { data = JSON.parse(raw); } catch { throw Error(invalid); }
+  if (!data || typeof data !== "object") throw Error(invalid);
+  if (typeof data.answer === "string" && data.answer.trim() && Object.keys(data).length === 1)
+    return data.answer.trim();
+  const { target, action } = data;
+  if (Object.keys(data).length !== 2 || !Number.isInteger(target) || !groups[target]) throw Error(invalid);
+  const { targets, name } = groups[target];
+  const intent: Intent = {};
+  if (action === "on" || action === "off") intent.power = action === "on";
+  else if (typeof action === "string" && ["movie", "relax", "night", "reading", "work", "romance"].includes(action))
+    intent.effect = action;
+  else if (Number.isInteger(action) && action >= 1 && action <= 100) intent.brightness = action;
+  else throw Error(invalid);
+  const names = targets.map(d => d.name).join(", ");
+  return { targets, intent, summary: describe(intent, name === names ? name : name + " (" + names + ")") };
+}
+
+export function clockAnswer(text: string, now = new Date()) {
+  const q = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/[?!.]+$/, "");
+  if (/^(que horas?( sao| e)?|qual (e )?a hora)( agora)?$/.test(q))
+    return now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (/^(que dia e hoje|qual (e )?a data( de hoje)?|data de hoje|que dia da semana e hoje)$/.test(q))
+    return now.toLocaleDateString("pt-BR", { dateStyle: "full" });
+}
+
 export function parseCommand(text: string, devices: Device[], rooms: Room[] = []): Parsed {
   const p = parseIntent(text);
   const targets = resolveTargets(devices, rooms, p.terms, p.wantsLight, p.wantsAll);
   const intent = { ...p.intent };
 
   if (p.query && intent.power === undefined && !Object.keys(intent).length) {
-    if (!targets.length) return { error: "Não encontrei esse dispositivo." };
+    if (!targets.length) return { unknownCommand: !p.wantsLight && !p.wantsAll, error: "Não encontrei esse dispositivo." };
     return { kind: "query", targets };
   }
-  if (!Object.keys(intent).length) return { error: 'Não entendi. Tente "acenda a luz da sala", "luz do quarto azul", "luz em 50%".' };
+  if (!Object.keys(intent).length) return { unknownCommand: true, error: 'Não entendi. Tente "acenda a luz da sala", "luz do quarto azul", "luz em 50%".' };
   if (!targets.length) return { error: "Não encontrei nenhum dispositivo com esse nome." };
 
   // Para cortinas, a porcentagem é a abertura

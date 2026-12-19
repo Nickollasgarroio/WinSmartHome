@@ -37,6 +37,20 @@ pub fn lib_dir(base: &Path) -> PathBuf { base.join("lib") }
 pub fn model_dir(base: &Path) -> PathBuf { base.join("model") }
 pub fn whisper_dir(base: &Path) -> PathBuf { base.join("whisper") }
 /// Binários do whisper-server por variante: "cpu" ou "cuda".
+pub fn whisper_pid_file(base: &Path) -> PathBuf { whisper_dir(base).join("server.pid") }
+
+/// Libera o Whisper após este tempo sem uso (exceto no modo palavra-chave pela GPU).
+const WHISPER_IDLE: Duration = Duration::from_secs(300);
+
+/// Inicia o Whisper se ainda não estiver carregado.
+fn ensure_whisper<'a>(w: &'a mut Option<Whisper>, base: &Path, variant: Option<&str>, language: &str) -> Result<&'a mut Whisper, String> {
+    if w.is_none() {
+        let v = variant.ok_or("Whisper não instalado.")?;
+        *w = Some(Whisper::start(base, v, language)?);
+    }
+    Ok(w.as_mut().unwrap())
+}
+
 pub fn whisper_bin_dir(base: &Path, variant: &str) -> PathBuf { whisper_dir(base).join(variant) }
 
 /// Há placa NVIDIA com driver (o driver instala nvcuda.dll no System32).
@@ -204,6 +218,9 @@ impl Whisper {
             cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let child = cmd.spawn().map_err(|e| format!("Falha ao iniciar o Whisper: {e}"))?;
+        crate::proc_guard::attach(&child);
+        crate::proc_guard::remember(&whisper_pid_file(base), &child);
+        crate::log::info("voz", "Whisper carregado");
         let http = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(60))
             .build()
@@ -264,6 +281,7 @@ impl Drop for Whisper {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        crate::log::info("voz", "Whisper liberado da memória");
     }
 }
 
@@ -420,7 +438,13 @@ fn open_mic(base: &Path) -> Result<Setup, String> {
     let ch = cfg.channels() as usize;
     let rate = cfg.sample_rate();
     let (tx, rx) = mpsc::channel::<Vec<i16>>();
-    let err = |e| crate::log::error("voz", format!("Microfone: {e}"));
+    let err = |e: cpal::Error| {
+        if e.kind() == cpal::ErrorKind::Xrun {
+            crate::log::warn("voz", "Interrupção no áudio do microfone. Parte da fala pode ter sido perdida.");
+        } else {
+            crate::log::error("voz", format!("Microfone: {e}"));
+        }
+    };
     let stream = match cfg.sample_format() {
         cpal::SampleFormat::F32 => dev.build_input_stream(
             cfg.config(),
@@ -462,11 +486,18 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         };
         // O Whisper carrega o modelo em segundo plano enquanto o app fica ouvindo.
         let variant = usable_variant(&base, &opts.gpu);
-        let mut whisper = variant.and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| crate::log::error("voz", e)).ok());
-        crate::log::info("voz", format!("Microfone aberto ({rate} Hz). Whisper: {}", variant.unwrap_or("não instalado")));
+        let has_whisper = variant.is_some();
         // Com GPU o Whisper também procura a palavra-chave em cada frase falada: reconhece
         // palavras que o Vosk (só português) não conhece, como "Windows" ou "Jarvis".
-        let whisper_wake = whisper.is_some() && variant == Some("cuda");
+        // Nesse modo fica sempre carregado; nos demais, carrega ao ouvir a palavra-chave
+        // e é liberado após WHISPER_IDLE sem uso, poupando ~500 MB de RAM.
+        let whisper_wake = variant == Some("cuda");
+        let mut whisper: Option<Whisper> = None;
+        if whisper_wake {
+            let _ = ensure_whisper(&mut whisper, &base, variant, &opts.language).map_err(|e| crate::log::error("voz", e));
+        }
+        let mut whisper_used = Instant::now();
+        crate::log::info("voz", format!("Microfone aberto ({rate} Hz). Whisper: {}", variant.unwrap_or("não instalado")));
 
         emit_state(&app, "idle");
         let preroll_len = (rate as f32 * 1.5) as usize;
@@ -478,10 +509,14 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         let mut last_level = Instant::now();
 
         while !s2.load(Ordering::SeqCst) {
+            if !whisper_wake && whisper.is_some() && matches!(mode, Mode::Wake) && whisper_used.elapsed() > WHISPER_IDLE {
+                whisper = None;
+            }
             if l2.swap(false, Ordering::SeqCst) {
                 crate::log::debug("voz", "Escuta manual (botão do microfone)");
                 vosk.reset();
-                mode = if whisper.is_some() { fresh_record(false, Vec::new()) } else { Mode::VoskCommand(Instant::now()) };
+                if has_whisper { let _ = ensure_whisper(&mut whisper, &base, variant, &opts.language).map_err(|e| crate::log::error("voz", e)); }
+                mode = if has_whisper { fresh_record(false, Vec::new()) } else { Mode::VoskCommand(Instant::now()) };
                 emit_state(&app, "listening");
             }
 
@@ -511,7 +546,9 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                             crate::log::info("voz", format!("Palavra-chave detectada (Vosk): \"{heard}\""));
                             on_wake(&app);
                             emit_state(&app, "listening");
-                            if whisper.is_some() {
+                            if has_whisper {
+                                // Carrega enquanto o usuário fala o comando
+                                let _ = ensure_whisper(&mut whisper, &base, variant, &opts.language).map_err(|e| crate::log::error("voz", e));
                                 mode = fresh_record(true, preroll.drain(..).collect());
                                 vosk.reset();
                             } else {
@@ -587,7 +624,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                         // Frase comum: só vira comando se o Whisper ouvir uma palavra-chave
                         let prompt = format!("{}.", opts.wake_words.join(", "));
                         let t0 = Instant::now();
-                        let text = match whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt) {
+                        let text = match ({ whisper_used = Instant::now(); ensure_whisper(&mut whisper, &base, variant, &opts.language) }).and_then(|w| w.transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt)) {
                             Ok(t) => t,
                             Err(e) => { crate::log::error("voz", e); String::new() }
                         };
@@ -618,7 +655,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                     emit_state(&app, "transcribing");
                     let prompt = opts.hints.lock().unwrap().clone();
                     let t0 = Instant::now();
-                    let result = whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt);
+                    let result = ({ whisper_used = Instant::now(); ensure_whisper(&mut whisper, &base, variant, &opts.language) }).and_then(|w| w.transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt));
                     match &result {
                         Ok(t) => crate::log::info("voz", format!("Whisper transcreveu em {} ms: \"{t}\"", t0.elapsed().as_millis())),
                         Err(e) => crate::log::error("voz", e.clone()),

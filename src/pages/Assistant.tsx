@@ -1,10 +1,12 @@
+import { invoke } from "@tauri-apps/api/core";
+
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
 import { emit } from "@tauri-apps/api/event";
 import { Orb } from "../components/Orb";
 import { api, Device, InstallProgress, Room, VoiceState } from "../lib/api";
-import { parseCommand } from "../lib/commands";
-import { capsFor, executeIntent, refreshDevice, stateOf } from "../lib/devices";
+import { clockAnswer, lightGroups, parseCommand, readSuggestion } from "../lib/commands";
+import { EFFECTS, capsFor, executeIntent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 
 type Props = {
@@ -24,6 +26,7 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("Como posso ajudar?");
   const [status, setStatus] = useState("");
+  const [proposal, setProposal] = useState<Exclude<ReturnType<typeof readSuggestion>, string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,15 +57,57 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
     }
   }, [voiceCommand]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function applySuggestion() {
+    if (!proposal || busy) return;
+    setProposal(null);
+    setBusy(true);
+    setStatus("Aplicando…");
+    try {
+      const { failed } = await executeIntent(proposal.targets, proposal.intent);
+      finish(failed.length ? failed.map(f => f.d.name + ": " + f.error).join(" · ") : "✓ " + proposal.summary);
+      onChanged();
+    } catch (e) { finish(String(e)); }
+    finally { setBusy(false); }
+  }
+
   async function run(cmd: string) {
-    if (!cmd.trim()) return;
+    if (!cmd.trim() || busy) return;
+    setProposal(null);
     setTranscript(cmd.charAt(0).toUpperCase() + cmd.slice(1));
     setText("");
     setBusy(true);
     setStatus("Processando…");
     try {
-      const devices = await ensureDevices();
+      const clock = clockAnswer(cmd);
+      if (clock) return finish(clock);
+      const model = localStorage.ollamaModel;
+      const devices = await ensureDevices().catch(error => {
+        const probe = parseCommand(cmd, []);
+        if (model && "error" in probe && probe.unknownCommand) return [];
+        throw error;
+      });
       const res = parseCommand(cmd, devices, rooms);
+      const freeRequest = /\b(quero|gostaria|preciso|aconchegante|ambiente)\b/i.test(cmd);
+      const suggestLighting = freeRequest && ("error" in res || (res.kind === "action" && !!res.intent.effect));
+      if (model && (suggestLighting || ("error" in res && res.unknownCommand))) {
+        setStatus("Consultando o Ollama…");
+        const groups = lightGroups(devices, rooms);
+        const raw = await invoke<string>("ask_ollama", { model, prompt: cmd, groups: groups.map(g => g.name) });
+        const suggestion = readSuggestion(raw, groups);
+        if (typeof suggestion === "string") return finish(suggestion);
+        const { intent, targets } = suggestion;
+        const settings = intent.effect ? EFFECTS[intent.effect].static! : intent;
+        for (const d of targets) {
+          if (!d.online) return finish(d.name + " está offline.");
+          const caps = await capsFor(d);
+          if (!caps.power || (settings.color && !caps.colour) ||
+              (settings.white !== undefined && !caps.temp) ||
+              (!settings.color && settings.brightness !== undefined && !caps.bright))
+            return finish(d.name + " não suporta esse ajuste.");
+        }
+        setProposal(suggestion);
+        return finish("Aplicar esta sugestão? " + suggestion.summary);
+      }
       if ("error" in res) {
         log("warn", "comando", `"${cmd}" → ${res.error}`);
         finish(res.error);
@@ -108,6 +153,10 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
       <h2 className="transcript">{listening ? partial || "…" : transcript}</h2>
       <p className="status">{listening ? "Ouvindo…" : transcribing ? "Entendendo…" : status || idleHint}</p>
 
+      {proposal && <div className="actions">
+        <button className="btn" onClick={() => { setProposal(null); finish("Cancelado."); }}>Cancelar</button>
+        <button className="btn primary" onClick={applySuggestion}>Aplicar iluminação</button>
+      </div>}
       {typing && (
         <form className="cmd-input" onSubmit={(e) => { e.preventDefault(); run(text); }}>
           <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder='Ex: "acenda as luzes da sala"' autoFocus />

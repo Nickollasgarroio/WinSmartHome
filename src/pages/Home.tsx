@@ -1,3 +1,4 @@
+import { DeviceIcon } from "../components/DeviceIcon";
 import { useState } from "react";
 import { Check, Pencil, Plus, Power, Trash2, Wand2, X } from "lucide-react";
 import { Device, Room } from "../lib/api";
@@ -80,14 +81,17 @@ export function Home({ devices, rooms, saveRooms, openDevice, reload }: Props) {
             <button className="modal-x" onClick={() => setEditing(null)} aria-label="Fechar"><X size={18} /></button>
             <h3>{rooms.some((r) => r.id === editing.id) ? "Editar cômodo" : "Novo cômodo"}</h3>
             <label className="field">Nome<input autoFocus value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Ex: Sala" /></label>
+            <div className="pick-heading">Dispositivos <span>{editing.device_ids.length} de {devices.length}</span></div>
             <div className="pick-list">
+              {!devices.length && <span className="hint">Nenhum dispositivo disponível.</span>}
               {devices.map((d) => {
                 const other = rooms.find((r) => r.id !== editing.id && r.device_ids.includes(d.id));
                 const checked = editing.device_ids.includes(d.id);
                 return (
-                  <label key={d.id} className="pick">
+                  <label key={d.id} className={checked ? "pick selected" : "pick"}>
+                    <DeviceIcon device={d} />
+                    <span className="pick-name">{d.name}{other && <small>Em {other.name}</small>}</span>
                     <input type="checkbox" checked={checked} onChange={() => setEditing({ ...editing, device_ids: checked ? editing.device_ids.filter((x) => x !== d.id) : [...editing.device_ids, d.id] })} />
-                    {d.name} {other && <span className="hint">(em {other.name})</span>}
                   </label>
                 );
               })}

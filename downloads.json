@@ -3,6 +3,10 @@
   "version": 1,
   "update_urls": [],
   "assets": {
+    "ollama_setup_windows": [
+      { "url": "https://ollama.com/download/OllamaSetup.exe" },
+      { "github": "ollama/ollama", "pattern": "OllamaSetup.exe" }
+    ],
     "vosk_lib_windows": [
       { "github": "alphacep/vosk-api", "pattern": "vosk-win64-*.zip" },
       { "url": "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip" }

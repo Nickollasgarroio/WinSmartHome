@@ -4,6 +4,7 @@
  */
 import { api, Device, DeviceSpec, SpecFunction } from "./api";
 import { log } from "./logger";
+import { DREAM_PRESETS, DreamScene, encodeScene } from "./dreamlight";
 
 export type Range = { code: string; min: number; max: number; scale: number; step: number };
 export type Caps = {
@@ -13,6 +14,7 @@ export type Caps = {
   colour?: { code: string; h: [number, number]; s: [number, number]; v: [number, number] };
   mode?: string; // work_mode
   scene?: string; // scene_data_v2
+  dream?: string; // dreamlight_scene_mode (fitas dreamcolor)
   effects: { code: string; options: string[] }[];
   setTemp?: Range; // ar-condicionado / termostato (°C)
   acMode?: { code: string; options: string[] };
@@ -35,6 +37,8 @@ export type Intent = {
   effect?: string;
   /** valor de um efeito próprio do aparelho (Enum) */
   deviceEffect?: { code: string; value: string };
+  /** cena de fita dreamcolor */
+  dreamScene?: DreamScene;
   /** °C */
   temperature?: number;
   /** cortina 0 a 100 */
@@ -98,6 +102,7 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
   }
   if (has("work_mode")) caps.mode = "work_mode";
   if (has("scene_data_v2")) caps.scene = "scene_data_v2";
+  if (has("dreamlight_scene_mode")) caps.dream = "dreamlight_scene_mode";
   if (has("temp_set")) caps.setTemp = range("temp_set", fns.get("temp_set"));
   if (has("mode") && enumOpts("mode").length && !caps.bright) caps.acMode = { code: "mode", options: enumOpts("mode") };
   if (has("fan_speed_enum") && enumOpts("fan_speed_enum").length) caps.fan = { code: "fan_speed_enum", options: enumOpts("fan_speed_enum") };
@@ -201,7 +206,10 @@ export function buildCommands(d: Device, caps: Caps, intent: Intent): Command[] 
 
   if (it.effect && EFFECTS[it.effect]) {
     const fx = EFFECTS[it.effect];
-    if (fx.units && caps.scene && caps.mode) {
+    const dream = DREAM_PRESETS.find((p) => p.id === `${it.effect}-dream`);
+    if (fx.units && caps.dream && dream) {
+      it = { ...it, dreamScene: dream };
+    } else if (fx.units && caps.scene && caps.mode) {
       cmds.push({ code: caps.mode, value: "scene" }, { code: caps.scene, value: sceneJson(fx.units) });
     } else if (fx.units) {
       it = { ...it, color: { h: 280, s: 100 }, brightness: 100 }; // sem suporte a cena: cor vibrante
@@ -209,12 +217,16 @@ export function buildCommands(d: Device, caps: Caps, intent: Intent): Command[] 
       it = { ...it, ...fx.static };
     }
   }
+  if (it.dreamScene && caps.dream) {
+    if (caps.mode) cmds.push({ code: caps.mode, value: "scene" });
+    cmds.push({ code: caps.dream, value: encodeScene(it.dreamScene) });
+  }
   if (it.deviceEffect) cmds.push({ code: it.deviceEffect.code, value: it.deviceEffect.value });
 
   // Brilho relativo → absoluto
   if (it.brightnessDelta !== undefined) it.brightness = clamp((st.brightness ?? 50) + it.brightnessDelta, 1, 100);
 
-  const wantsLight = it.brightness !== undefined || it.color || it.white !== undefined || it.effect || it.deviceEffect;
+  const wantsLight = it.brightness !== undefined || it.color || it.white !== undefined || it.effect || it.deviceEffect || it.dreamScene;
   if (caps.power && (it.power !== undefined || wantsLight)) {
     cmds.unshift({ code: caps.power, value: it.power ?? true });
   }

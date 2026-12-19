@@ -44,7 +44,7 @@ export type Device = {
   status: DeviceStatus[];
 };
 
-export type WifiNetwork = { ssid: string; signal: number; open: boolean; device: boolean };
+export type WifiNetwork = { ssid: string; signal: number; band24: boolean; open: boolean; device: boolean };
 
 export const api = {
   getConfig: () => invoke<AppConfig>("get_config"),
@@ -56,9 +56,10 @@ export const api = {
     invoke<void>("tuya_send_commands", { deviceId, commands }),
   deviceSpec: (deviceId: string) => invoke<DeviceSpec>("tuya_device_spec", { deviceId }),
   deviceStatus: (deviceId: string) => invoke<DeviceStatus[]>("tuya_device_status", { deviceId }),
+  removeDevice: (deviceId: string) => invoke<void>("device_remove", { deviceId }),
   pairNetworks: () => invoke<{ current: string | null; networks: WifiNetwork[] }>("pair_networks"),
-  pairDevice: (deviceSsid: string, homeSsid: string, homePass: string, timeZone: string) =>
-    invoke<string[]>("pair_device", { deviceSsid, homeSsid, homePass, timeZone }),
+  pairDevice: (deviceSsid: string, homeSsid: string, homePass: string, timeZone: string, modern: boolean) =>
+    invoke<string[]>("pair_device", { deviceSsid, homeSsid, homePass, timeZone, modern }),
   getLogs: () => invoke<LogEntry[]>("get_logs"),
   clearLogs: () => invoke<void>("clear_logs"),
   logFrontend: (level: string, source: string, msg: string) => invoke<void>("log_frontend", { level, source, msg }),

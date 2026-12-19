@@ -1,11 +1,12 @@
+import { DeviceIcon } from "../components/DeviceIcon";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Power, RefreshCw, Search, WifiOff } from "lucide-react";
-import { AddDevice } from "../components/AddDevice";
-import { api, CATEGORY_LABELS, Device, iconUrl, isOn, switchCode } from "../lib/api";
+import { Plus, RefreshCw, Search, WifiOff } from "lucide-react";
+import { AddDevice, type StartPair } from "../components/AddDevice";
+import { api, CATEGORY_LABELS, Device, isOn, switchCode } from "../lib/api";
 
-type Props = { devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void; openDevice: (d: Device) => void };
+type Props = { pairing: boolean; onPair: StartPair; devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void; openDevice: (d: Device) => void };
 
-export function Devices({ devices, loading, error, reload, setDevices, openDevice }: Props) {
+export function Devices({ pairing, onPair, devices, loading, error, reload, setDevices, openDevice }: Props) {
   const [q, setQ] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -36,7 +37,7 @@ export function Devices({ devices, loading, error, reload, setDevices, openDevic
 
   return (
     <section className="devices">
-      {adding && <AddDevice devices={devices} onClose={() => setAdding(false)} onFound={setDevices} />}
+      {adding && <AddDevice onPair={(device, home, pass, modern) => { setAdding(false); onPair(device, home, pass, modern); }} devices={devices} onClose={() => setAdding(false)} onFound={setDevices} />}
       <div className="toolbar">
         <div className="search">
           <Search size={16} />
@@ -46,7 +47,7 @@ export function Devices({ devices, loading, error, reload, setDevices, openDevic
         <button className="btn ghost" onClick={reload} disabled={loading}>
           <RefreshCw size={16} className={loading ? "spin" : ""} /> Atualizar
         </button>
-        <button className="btn primary" onClick={() => setAdding(true)}>
+        <button className="btn primary" disabled={pairing} onClick={() => setAdding(true)}>
           <Plus size={16} /> Adicionar
         </button>
       </div>
@@ -61,7 +62,7 @@ export function Devices({ devices, loading, error, reload, setDevices, openDevic
           return (
             <article key={d.id} className={`card ${on ? "on" : ""} ${d.online ? "" : "offline"}`} onClick={() => openDevice(d)}>
               <div className="card-top">
-                <div className="dev-icon">{iconUrl(d) ? <img src={iconUrl(d)} alt="" /> : <Power size={22} />}</div>
+                <DeviceIcon device={d} />
                 {canToggle && (
                   <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={(e) => { e.stopPropagation(); toggle(d); }} aria-label={on ? "Desligar" : "Ligar"}>
                     <i />

@@ -24,3 +24,6 @@ cpal = "0.18.2"
 libloading = "0.9.1"
 zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
 tauri-plugin-autostart = "2.7.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
