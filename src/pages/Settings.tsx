@@ -21,6 +21,8 @@ function toAccelerator(e: React.KeyboardEvent): string | null {
 }
 
 const pretty = (hk: string) => hk.replace("CommandOrControl", "Ctrl").replace(/\+/g, " + ");
+const WAKE_PRESETS = ["assistente", "windows", "win", "computador", "jarvis", "casa", "sistema", "alfred"];
+
 const VARIANT_LABEL = { cuda: "placa de vídeo (CUDA)", cpu: "processador (CPU)" };
 
 export function Settings({ onSaved, install }: { onSaved: () => void; install: InstallProgress | null }) {
@@ -30,6 +32,7 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [voice, setVoice] = useState<VoiceStatus | null>(null);
   const [newWord, setNewWord] = useState("");
+  const [custom, setCustom] = useState(false);
   const [heard, setHeard] = useState("");
 
   const refreshVoice = () => api.voiceStatus().then(setVoice);
@@ -125,18 +128,35 @@ export function Settings({ onSaved, install }: { onSaved: () => void; install: I
                   <button onClick={() => setCfg({ ...cfg, wake_words: cfg.wake_words.filter((x) => x !== w) })} aria-label={`Remover ${w}`}><X size={13} /></button>
                 </span>
               ))}
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                const w = newWord.trim().toLowerCase();
+            </div>
+            <div className="wake-add">
+              <select value="" onChange={(e) => {
+                const w = e.target.value;
+                if (w === "__custom") return setCustom(true);
                 if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
-                setNewWord("");
               }}>
-                <input className="chip-input" value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="nova palavra" />
-                <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
-              </form>
+                <option value="">+ Adicionar palavra-chave…</option>
+                {WAKE_PRESETS.filter((w) => !cfg.wake_words.includes(w)).map((w) => <option key={w} value={w}>{w}</option>)}
+                <option value="__custom">Personalizada…</option>
+              </select>
+              {custom && (
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const w = newWord.trim().toLowerCase();
+                  if (w && !cfg.wake_words.includes(w)) setCfg({ ...cfg, wake_words: [...cfg.wake_words, w] });
+                  setNewWord("");
+                  setCustom(false);
+                }}>
+                  <input className="chip-input" autoFocus value={newWord} onChange={(e) => setNewWord(e.target.value)} placeholder="digite a palavra" />
+                  <button className="chip add" type="submit" aria-label="Adicionar"><Plus size={14} /></button>
+                </form>
+              )}
             </div>
             <p className="hint">
-              Uma palavra por item. Se alguma não dispara, veja como o detector escuta você e adicione essa grafia:
+              {voice?.whisper_variant === "cuda"
+                ? "Com a placa de vídeo, o Whisper confere a palavra-chave: funciona em qualquer idioma (Windows, Jarvis…). "
+                : "Sem placa de vídeo, o detector só conhece português. "}
+              Se alguma não dispara, veja como o detector escuta você e adicione essa grafia:
               <br />Ouvi: <b className="heard">{heard || "—"}</b>
             </p>
             <label className="check">

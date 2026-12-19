@@ -408,12 +408,13 @@ enum Mode {
     /// Só Vosk: a próxima frase vira comando.
     VoskCommand(Instant),
     /// Gravando para o Whisper.
-    Record { start: Instant, last_voice: Instant, had_speech: bool, from_wake: bool, buf: Vec<i16> },
+    /// `check_wake`: frase gravada só para o Whisper procurar a palavra-chave (modo GPU).
+    Record { start: Instant, last_voice: Instant, had_speech: bool, from_wake: bool, check_wake: bool, buf: Vec<i16> },
 }
 
 fn fresh_record(from_wake: bool, buf: Vec<i16>) -> Mode {
     let now = Instant::now();
-    Mode::Record { start: now, last_voice: now, had_speech: from_wake, from_wake, buf }
+    Mode::Record { start: now, last_voice: now, had_speech: from_wake, from_wake, check_wake: false, buf }
 }
 
 type Setup = (cpal::Stream, Vosk, mpsc::Receiver<Vec<i16>>, u32);
@@ -465,8 +466,11 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
             Err(e) => { let _ = ready_tx.send(Err(e)); return; }
         };
         // O Whisper carrega o modelo em segundo plano enquanto o app fica ouvindo.
-        let mut whisper = usable_variant(&base, &opts.gpu)
-            .and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| eprintln!("{e}")).ok());
+        let variant = usable_variant(&base, &opts.gpu);
+        let mut whisper = variant.and_then(|v| Whisper::start(&base, v, &opts.language).map_err(|e| eprintln!("{e}")).ok());
+        // Com GPU o Whisper também procura a palavra-chave em cada frase falada: reconhece
+        // palavras que o Vosk (só português) não conhece, como "Windows" ou "Jarvis".
+        let whisper_wake = whisper.is_some() && variant == Some("cuda");
 
         emit_state(&app, "idle");
         let preroll_len = (rate as f32 * 1.5) as usize;
@@ -486,7 +490,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
 
             if let Ok(samples) = rx.recv_timeout(Duration::from_millis(100)) {
                 let level = rms(&samples);
-                let active = !matches!(mode, Mode::Wake);
+                let active = !matches!(mode, Mode::Wake | Mode::Record { check_wake: true, .. });
                 // Nível do microfone para o orbe (~20 fps, só enquanto ouve o comando)
                 if active && last_level.elapsed() > Duration::from_millis(50) {
                     last_level = Instant::now();
@@ -522,6 +526,11 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                             }
                         }
                         last_partial = heard;
+                        // Começou a falar: grava a frase para o Whisper conferir a palavra-chave
+                        if whisper_wake && matches!(mode, Mode::Wake) && level > (floor * 3.0).max(400.0) {
+                            let now = Instant::now();
+                            mode = Mode::Record { start: now, last_voice: now, had_speech: true, from_wake: false, check_wake: true, buf: preroll.drain(..).collect() };
+                        }
                     }
                     Mode::VoskCommand(_) => match vosk.feed(&samples, &mut partial) {
                         Some(t) if !t.is_empty() => {
@@ -538,8 +547,19 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                             let _ = app.emit("voice-partial", shown);
                         }
                     },
-                    Mode::Record { buf, last_voice, had_speech, .. } => {
+                    Mode::Record { buf, last_voice, had_speech, from_wake, check_wake, .. } => {
                         buf.extend_from_slice(&samples);
+                        if *check_wake {
+                            // O Vosk ainda pode reconhecer a palavra antes (feedback imediato)
+                            let fin = vosk.feed(&samples, &mut partial);
+                            let heard = fin.unwrap_or_else(|| partial.clone());
+                            if after_wake(&heard, &wakes).is_some() {
+                                *check_wake = false;
+                                *from_wake = true;
+                                on_wake(&app);
+                                emit_state(&app, "listening");
+                            }
+                        }
                         if level > (floor * 3.0).max(400.0) {
                             *last_voice = Instant::now();
                             *had_speech = true;
@@ -555,13 +575,34 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                     emit_state(&app, "idle");
                 }
                 Mode::Record { start, last_voice, had_speech, .. } => {
-                    let done = (*had_speech && last_voice.elapsed() > SILENCE_END && start.elapsed() > Duration::from_millis(1200))
+                    let done = (*had_speech && last_voice.elapsed() > SILENCE_END && start.elapsed() > Duration::from_millis(700))
                         || start.elapsed() > MAX_RECORD
                         || (!*had_speech && start.elapsed() > NO_SPEECH_TIMEOUT);
                     if !done {
                         continue;
                     }
-                    let Mode::Record { buf, had_speech, from_wake, .. } = std::mem::replace(&mut mode, Mode::Wake) else { unreachable!() };
+                    let Mode::Record { buf, had_speech, from_wake, check_wake, .. } = std::mem::replace(&mut mode, Mode::Wake) else { unreachable!() };
+                    if check_wake {
+                        // Frase comum: só vira comando se o Whisper ouvir uma palavra-chave
+                        let prompt = format!("{}.", opts.wake_words.join(", "));
+                        let text = whisper.as_mut().unwrap().transcribe(to_wav_16k(&buf, rate), &opts.language, &prompt).unwrap_or_default();
+                        while rx.try_recv().is_ok() {}
+                        vosk.reset();
+                        partial.clear();
+                        last_partial.clear();
+                        if let Some(cmd) = after_wake(&text, &wakes) {
+                            on_wake(&app);
+                            if cmd.is_empty() {
+                                mode = fresh_record(false, Vec::new());
+                                emit_state(&app, "listening");
+                            } else {
+                                emit_state(&app, "listening");
+                                let _ = app.emit("voice-command", cmd);
+                                emit_state(&app, "idle");
+                            }
+                        }
+                        continue;
+                    }
                     let _ = app.emit("voice-level", 0.0);
                     if !had_speech || buf.is_empty() {
                         emit_state(&app, "idle");
