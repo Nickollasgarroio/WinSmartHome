@@ -21,7 +21,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Exclusão Tuya com confirmação e limpeza dos cômodos
 - [x] Exibir recusas da Tuya e repetir leituras após falha de conexão e atualizar a lista ao final do pareamento
 - [x] Seleção visual de aparelhos nos cômodos e pareamento em segundo plano com status global
-- [ ] Buscar imagens genéricas com licença para redistribuição por categoria (lâmpada, abajur, tomada, interruptor, ar-condicionado, cortina, ventilador, sensor e câmera)
+- [x] Imagens genéricas por categoria (lâmpada, abajur, tomada, interruptor, ar-condicionado, cortina, ventilador, sensor e câmera): SVGs próprios, licenças em docs/ASSETS.md
 - [x] Simular recepção UDP e recuperação HTTP com lâmpada virtual local
 - [ ] Validar pareamento, exclusão e novo pareamento em aparelho real e concluir testes físicos da Fase 1
 
