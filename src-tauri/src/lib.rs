@@ -10,6 +10,7 @@ mod paths;
 mod proc_guard;
 mod resources;
 mod scheduler;
+mod pc;
 mod tts;
 mod tuya;
 mod updater;
@@ -361,6 +362,21 @@ async fn tuya_device_spec(state: State<'_, AppState>, device_id: String) -> Resu
 }
 
 #[tauri::command]
+async fn tuya_scenes(state: State<'_, AppState>) -> Result<Vec<Value>, String> {
+    let cfg = state.config.lock().unwrap().clone();
+    if cfg.tuya.access_id.is_empty() {
+        return Ok(Vec::new());
+    }
+    state.tuya.scenes(&cfg.tuya).await
+}
+
+#[tauri::command]
+async fn tuya_scene_run(state: State<'_, AppState>, home: String, scene: String) -> Result<(), String> {
+    let cfg = state.config.lock().unwrap().clone();
+    state.tuya.run_scene(&cfg.tuya, &home, &scene).await
+}
+
+#[tauri::command]
 async fn tuya_device_status(state: State<'_, AppState>, device_id: String) -> Result<Vec<tuya::DeviceStatus>, String> {
     let cfg = state.config.lock().unwrap().clone();
     if lg::is_lg(&device_id) {
@@ -613,7 +629,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, pair_networks, pair_device, device_remove, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now])
+        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pair_networks, pair_device, device_remove, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

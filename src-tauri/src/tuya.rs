@@ -339,6 +339,42 @@ impl TuyaClient {
         Ok(parse_pairing_result(&r))
     }
 
+    /// Cenas "toque para executar" criadas no Smart Life, de todas as casas da conta.
+    pub async fn scenes(&self, cfg: &TuyaConfig) -> Result<Vec<Value>, String> {
+        let uid = self.user_uid(cfg).await?;
+        let homes = self.call(cfg, Method::GET, &format!("/v1.0/users/{uid}/homes"), None).await?;
+        let mut out = Vec::new();
+        for h in homes.as_array().cloned().unwrap_or_default() {
+            let home = h["home_id"].as_i64().map(|n| n.to_string()).or_else(|| h["home_id"].as_str().map(String::from)).unwrap_or_default();
+            if home.is_empty() {
+                continue;
+            }
+            let list = match self.call(cfg, Method::GET, &format!("/v1.1/homes/{home}/scenes"), None).await {
+                Ok(v) => v,
+                Err(_) => self.call(cfg, Method::GET, &format!("/v1.0/homes/{home}/scenes"), None).await?,
+            };
+            for sc in list.as_array().cloned().unwrap_or_default() {
+                let id = sc["scene_id"].as_str().or(sc["id"].as_str()).unwrap_or_default();
+                if id.is_empty() {
+                    continue;
+                }
+                out.push(json!({ "id": id, "home": home, "name": sc["name"].as_str().unwrap_or(id) }));
+            }
+        }
+        crate::log::info("tuya", format!("{} Smart Life scenes loaded", out.len()));
+        Ok(out)
+    }
+
+    pub async fn run_scene(&self, cfg: &TuyaConfig, home: &str, scene: &str) -> Result<(), String> {
+        crate::log::info("tuya", format!("Running Smart Life scene {scene}"));
+        let r = self.call(cfg, Method::POST, &format!("/v1.0/homes/{home}/scenes/{scene}/trigger"), Some(&json!({}))).await;
+        match &r {
+            Ok(_) => crate::log::info("tuya", format!("Smart Life scene {scene} triggered")),
+            Err(e) => crate::log::error("tuya", format!("Smart Life scene {scene} failed: {e}")),
+        }
+        r.map(|_| ())
+    }
+
     pub async fn status(&self, cfg: &TuyaConfig, device_id: &str) -> Result<Vec<DeviceStatus>, String> {
         let r = self.call(cfg, Method::GET, &format!("/v1.0/iot-03/devices/{device_id}/status"), None).await?;
         let mut out: Vec<DeviceStatus> = serde_json::from_value(r).unwrap_or_default();

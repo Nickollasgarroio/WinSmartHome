@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { matchPhrase, runRoutine } from "../lib/routines";
+import { handlePc, parsePc } from "../lib/pc";
 
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Mic, Square } from "lucide-react";
@@ -103,15 +105,28 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
       if (clock) return done(clock);
       const scheduled = await handleSchedule(cmd);
       if (scheduled) return done(scheduled);
+      const routine = matchPhrase(cmd);
+      if (routine) {
+        setStatus(t("routines.running", { name: routine.name }));
+        const r = await runRoutine(routine, "phrase");
+        onChanged();
+        return done(r.ok ? t("routines.ran", { name: routine.name }) : t("routines.ranErrors", { name: routine.name, error: r.errors[0] ?? "" }));
+      }
       const model = localStorage.ollamaModel;
       const devices = await ensureDevices().catch(error => {
         const probe = parseCommand(cmd, []);
         if (model && "error" in probe && probe.unknownCommand) return [];
+        if (parsePc(cmd)) return [];
         throw error;
       });
       const later = await scheduleDelayed(cmd, devices, rooms);
       if (later) return done(later);
       const res = parseCommand(cmd, devices, rooms);
+      const pc = parsePc(cmd, devices, rooms);
+      if (pc && (pc.kind !== "open" || "error" in res)) {
+        const answer = await handlePc(cmd, devices, rooms);
+        if (answer) return done(answer);
+      }
       const freeRequest = /\b(quero|gostaria|preciso|aconchegante|ambiente)\b/i.test(cmd);
       const suggestLighting = freeRequest && ("error" in res || (res.kind === "action" && !!res.intent.effect));
       if (model && (suggestLighting || ("error" in res && res.unknownCommand))) {

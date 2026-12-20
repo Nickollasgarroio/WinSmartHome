@@ -11,12 +11,14 @@ import { Devices } from "./pages/Devices";
 import { Settings } from "./pages/Settings";
 import { Home } from "./pages/Home";
 import { Console } from "./pages/Console";
+import { Routines } from "./pages/Routines";
+import { startRoutineEngine } from "./lib/routines";
 import { DevicePanel } from "./components/DevicePanel";
 import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
 import { log } from "./lib/logger";
 import { t, useLang } from "./lib/i18n";
 
-const TITLES: Record<Page, string> = { assistant: "nav.assistant", home: "nav.home", devices: "nav.devices", console: "nav.console", settings: "nav.settings" };
+const TITLES: Record<Page, string> = { assistant: "nav.assistant", home: "nav.home", devices: "nav.devices", routines: "nav.routines", console: "nav.console", settings: "nav.settings" };
 
 export default function App() {
   useLang();
@@ -34,6 +36,9 @@ export default function App() {
   const [panel, setPanel] = useState<Device | null>(null);
   // Downloads do Ollama (instalador e modelos), exibidos no rodapé
   const [ollamaJob, setOllamaJob] = useState<{ text: string; pct: number } | null>(null);
+
+  // Gatilhos de rotinas (horário, sol e sensores)
+  useEffect(() => { startRoutineEngine(); }, []);
 
   // Deixa o modelo de IA carregado para o primeiro pedido não esperar a carga inicial
   useEffect(() => {
@@ -179,6 +184,7 @@ export default function App() {
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
           {page === "home" && <Home devices={devices} rooms={rooms} saveRooms={saveRooms} openDevice={setPanel} reload={() => load().catch(() => {})} />}
           {page === "devices" && <Devices pairing={pair?.state === "running"} onPair={startPair} devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} openDevice={setPanel} />}
+          {page === "routines" && <Routines devices={devices} />}
           {page === "console" && <Console />}
           {page === "settings" && <Settings guided={guided} complete={() => { localStorage.setupDone = "1"; setGuided(false); setPage("assistant"); }} install={install} onSaved={() => { load().catch(() => {}); api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); }); }} />}
           {panel && <DevicePanel device={panel} onRemove={removeDevice} onClose={() => setPanel(null)} onChange={(nd) => update(devicesRef.current.map((x) => (x.id === nd.id ? nd : x)))} />}
