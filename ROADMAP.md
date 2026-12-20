@@ -40,7 +40,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Perguntas avulsas ao Ollama instalado via /api/generate
 - [x] Instalar, iniciar e desinstalar o Ollama e escolher, baixar e remover modelos pelo app (falta teste real)
 - [x] Whisper sob demanda e encerrado junto com o app (economia de ~500 MB por processo)
-- [ ] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
+- [x] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
 - [x] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável
 - [x] IA opcional: Ollama local (padrão) ou Gemini / Groq com chave gratuita
 - [x] Provedores pagos opcionais: ChatGPT (OpenAI) e Claude (Anthropic), com chave do usuário
