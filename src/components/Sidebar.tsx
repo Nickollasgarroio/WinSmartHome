@@ -1,13 +1,14 @@
-import { Cpu, Home, Mic, Settings, Terminal, Workflow } from "lucide-react";
+import { Cpu, Home, ListChecks, Mic, Settings, Terminal, Workflow } from "lucide-react";
 import logo from "../logo.png";
 import { t } from "../lib/i18n";
 
-export type Page = "assistant" | "home" | "devices" | "routines" | "console" | "settings";
+export type Page = "assistant" | "home" | "devices" | "lists" | "routines" | "console" | "settings";
 
 const ITEMS: { id: Page; label: string; icon: typeof Mic }[] = [
   { id: "assistant", label: "nav.assistant", icon: Mic },
   { id: "home", label: "nav.home", icon: Home },
   { id: "devices", label: "nav.devices", icon: Cpu },
+  { id: "lists", label: "nav.lists", icon: ListChecks },
   { id: "routines", label: "nav.routines", icon: Workflow },
   { id: "settings", label: "nav.settings", icon: Settings },
   { id: "console", label: "nav.console", icon: Terminal },

@@ -505,3 +505,16 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
 .routine-location { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px dashed #25354a; }
 .routine-location h4 { display: flex; align-items: center; gap: 6px; margin: 0; }
 .routine-location small { color: var(--muted); }
+
+/* Listas de compras, tarefas e histórico */
+.lists-page { display: grid; gap: 14px; align-content: start; max-width: 720px; }
+.lists-add { display: flex; gap: 8px; }
+.lists-add input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+.lists-items, .history-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lists-items li { position: relative; display: flex; align-items: center; padding: 10px 36px 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.lists-items li label { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; overflow-wrap: anywhere; }
+.lists-items li.done span { text-decoration: line-through; color: var(--muted); }
+.lists-items .dream-del { top: 50%; transform: translateY(-50%); }
+.history-items li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.history-items b { font-weight: 500; overflow-wrap: anywhere; }
+.history-items span { font-size: 13px; overflow-wrap: anywhere; }

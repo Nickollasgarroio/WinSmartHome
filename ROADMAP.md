@@ -67,8 +67,8 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Controle de mídia do Windows (pausa, próxima, volume)
 - [x] Spotify pelas teclas de mídia do Windows (sem API nem login, por decisão do usuário; buscar música por nome fica de fora)
 - [x] Comandos do PC: abrir apps, bloquear, desligar/reiniciar com confirmação, modo silencioso
-- [ ] Listas de compras e tarefas por voz
-- [ ] Histórico de comandos
+- [x] Listas de compras e tarefas por voz (pt, en, es, fr, de e it) e na página Listas
+- [x] Histórico de comandos (página Listas, até 300 entradas)
 
 ## Fase 5: Open source e outras plataformas
 - [ ] Licença, guia de contribuição, CI e releases automáticas

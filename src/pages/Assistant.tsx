@@ -9,6 +9,8 @@ import { Orb } from "../components/Orb";
 import { api, Device, InstallProgress, Room, VoiceState } from "../lib/api";
 import { ModeSwitch } from "../components/ModeSwitch";
 import { handleSchedule, scheduleDelayed, ScheduleChips } from "../components/Schedule";
+import { handleLists } from "../lib/lists";
+import { addHistory } from "../lib/history";
 import { clockAnswer, lightGroups, parseCommand, readSuggestion } from "../lib/commands";
 import { EFFECTS, capsFor, executeIntent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
@@ -93,7 +95,7 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
     if (!cmd.trim() || busy) return;
     // Só a resposta do pedido mais recente aparece: um pedido antigo não sobrescreve o status
     const seq = ++runSeq.current;
-    const done = (msg: string) => { if (seq === runSeq.current) finish(msg); };
+    const done = (msg: string) => { addHistory(cmd, msg); if (seq === runSeq.current) finish(msg); };
     setProposal(null);
     setTranscript(cmd.charAt(0).toUpperCase() + cmd.slice(1));
     setText("");
@@ -105,6 +107,8 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
       if (clock) return done(clock);
       const scheduled = await handleSchedule(cmd);
       if (scheduled) return done(scheduled);
+      const listed = handleLists(cmd);
+      if (listed) return done(listed);
       const routine = matchPhrase(cmd);
       if (routine) {
         setStatus(t("routines.running", { name: routine.name }));
