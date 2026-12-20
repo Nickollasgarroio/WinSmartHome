@@ -26,7 +26,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [ ] Validar pareamento, exclusão e novo pareamento em aparelho real e concluir testes físicos da Fase 1
 
 ## Fase 1.5: Outras marcas (novos conectores em pausa)
-- [x] LG ThinQ (token pessoal): ar-condicionado com liga/desliga, temperatura, modo e vento
+- [x] LG ThinQ (token pessoal): ar-condicionado com liga/desliga, temperatura, modo e vento (ordem dos comandos, liga antes de ajustar, repetição no erro 2302, oscilação)
 - [ ] Samsung SmartThings — listar dispositivos e consultar estados com acesso de leitura antes de habilitar comandos. Usar OAuth para acesso contínuo.
 - [ ] Google Home — avaliar acesso no Windows ou via ponte
 - [ ] Philips Hue, TP-Link Tapo/Kasa, Sonoff/eWeLink (rede local)
