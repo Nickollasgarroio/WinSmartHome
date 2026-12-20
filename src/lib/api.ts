@@ -21,6 +21,8 @@ export type AppConfig = {
   tts_speed: number;
   ai_provider: string;
   ai_models: Record<string, string>;
+  weather_city: string;
+  news_feeds: string[];
   economy_mode: boolean;
   idle_minutes: number;
   auto_update: boolean;

@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import { matchPhrase, runRoutine } from "../lib/routines";
 import { handlePc, parsePc } from "../lib/pc";
 
@@ -13,9 +12,14 @@ import { handleLists } from "../lib/lists";
 import { addHistory } from "../lib/history";
 import { clockAnswer, lightGroups, parseCommand, readSuggestion } from "../lib/commands";
 import { EFFECTS, capsFor, executeIntent, refreshDevice, stateOf } from "../lib/devices";
+import { aiAsk, aiSelection } from "../lib/ai";
+import { aiContext, infoAnswer } from "../lib/info";
 import { log } from "../lib/logger";
 import { speakReply, warmSpeech } from "../lib/speech";
 import { t } from "../lib/i18n";
+
+/** Pedido livre de ambiente ("quero algo aconchegante", "clima de cinema"), em vários idiomas. */
+const FREE_REQUEST = /\b(quero|gostaria|preciso|aconchegante|ambiente|clima de|i want|i'd like|i need|cozy|mood|vibe|quiero|me gustaria|acogedor|je veux|ambiance|ich mochte|gemutlich|stimmung|vorrei|atmosfera|accogliente)\b/i;
 
 type Props = {
   rooms: Room[];
@@ -116,7 +120,10 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
         onChanged();
         return done(r.ok ? t("routines.ran", { name: routine.name }) : t("routines.ranErrors", { name: routine.name, error: r.errors[0] ?? "" }));
       }
-      const model = localStorage.ollamaModel;
+      const info = await infoAnswer(cmd);
+      if (info) return done(info);
+      const ai = await aiSelection();
+      const model = ai?.model;
       const devices = await ensureDevices().catch(error => {
         const probe = parseCommand(cmd, []);
         if (model && "error" in probe && probe.unknownCommand) return [];
@@ -131,12 +138,12 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
         const answer = await handlePc(cmd, devices, rooms);
         if (answer) return done(answer);
       }
-      const freeRequest = /\b(quero|gostaria|preciso|aconchegante|ambiente)\b/i.test(cmd);
+      const freeRequest = FREE_REQUEST.test(cmd);
       const suggestLighting = freeRequest && ("error" in res || (res.kind === "action" && !!res.intent.effect));
-      if (model && (suggestLighting || ("error" in res && res.unknownCommand))) {
-        setStatus(t("asst.askingOllama"));
+      if (ai && (suggestLighting || ("error" in res && res.unknownCommand))) {
+        setStatus(ai.provider === "ollama" ? t("asst.askingOllama") : t("asst.askingAi", { provider: t(`ai.p.${ai.provider}`) }));
         const groups = lightGroups(devices, rooms);
-        const raw = await invoke<string>("ask_ollama", { model, prompt: cmd, groups: groups.map(g => g.name) });
+        const raw = await aiAsk(ai, cmd, groups.map(g => g.name), await aiContext());
         const suggestion = readSuggestion(raw, groups);
         if (typeof suggestion === "string") return done(suggestion);
         const { intent, targets } = suggestion;

@@ -6,6 +6,7 @@ mod i18n;
 mod lg;
 mod ollama;
 mod log;
+mod news;
 mod pairing;
 mod paths;
 mod proc_guard;
@@ -16,6 +17,7 @@ mod tts;
 mod tuya;
 mod updater;
 mod voice;
+mod weather;
 
 use config::AppConfig;
 use serde_json::Value;
@@ -630,7 +632,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pair_networks, pair_device, device_remove, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now])
+        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pair_networks, pair_device, device_remove, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, weather::weather_get, news::news_headlines, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

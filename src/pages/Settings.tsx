@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ModeSwitch } from "../components/ModeSwitch";
 import { getMode } from "../lib/mode";
 import { AiProviders } from "../components/AiProviders";
+import { InfoSettings } from "../components/InfoSettings";
 import { OllamaManager } from "../components/OllamaManager";
 import { UpdateSettings } from "../components/UpdateSettings";
 import { api, AppConfig, InstallProgress, regionLabel, REGIONS, VOICE_LANGUAGES, voiceLangLabel, VoiceStatus } from "../lib/api";
@@ -302,6 +303,7 @@ export function Settings({ onSaved, install, guided, complete }: { guided: boole
 
       {tab === "general" && (
         <>
+        <InfoSettings cfg={cfg} setCfg={setCfg} />
         <div className="panel">
           <h3>{t("set.appLanguage")}</h3>
           <select value={pref} onChange={(e) => { setPref(e.target.value); setPreference(e.target.value); }}>
