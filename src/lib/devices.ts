@@ -22,7 +22,23 @@ export type Caps = {
   fan?: { code: string; options: string[] }; // velocidade do vento
   position?: Range; // cortina %
   control?: { code: string; options: string[] };
+  /** Demais funções da API sem controle próprio (som, oscilação, trava, timer...) */
+  extras: Extra[];
 };
+
+export type Extra =
+  | { code: string; kind: "bool" }
+  | { code: string; kind: "enum"; options: string[] }
+  | { code: string; kind: "range"; range: Range };
+
+/** Nome de uma função da API: tradução conhecida ou o próprio código legível. */
+export function featureLabel(code: string): string {
+  const key = `feature.${code}`;
+  const tr = t(key);
+  if (tr !== key) return tr;
+  const s = code.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 /** O que o usuário quer fazer (vindo da voz, do painel ou de uma rotina). */
 export type Intent = {
@@ -84,7 +100,7 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
   const first = (...codes: string[]) => codes.find(has);
   const enumOpts = (c: string) => (fns.get(c)?.values?.range as string[] | undefined) ?? [];
 
-  const caps: Caps = { effects: [] };
+  const caps: Caps = { effects: [], extras: [] };
   caps.power = first("switch_led", "switch", "switch_1") ?? [...fns.keys()].find((c) => c.startsWith("switch") && fns.get(c)?.type === "Boolean");
   const b = first("bright_value_v2", "bright_value", "bright_value_1");
   if (b) caps.bright = range(b, fns.get(b));
@@ -114,6 +130,20 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
     if (f.type === "Enum" && /scene|effect|dreamlight/.test(f.code) && f.code !== "work_mode") {
       const options = enumOpts(f.code);
       if (options.length) caps.effects.push({ code: f.code, options });
+    }
+  }
+  // Tudo o mais que a API declara vira controle genérico
+  const used = new Set<string>([
+    caps.power, caps.bright?.code, caps.temp?.code, caps.colour?.code, caps.mode, caps.scene, caps.dream,
+    caps.setTemp?.code, caps.acMode?.code, caps.fan?.code, caps.position?.code, caps.control?.code,
+    ...caps.effects.map((e) => e.code),
+  ].filter((c): c is string => !!c));
+  if (spec?.functions?.length) {
+    for (const f of fns.values()) {
+      if (used.has(f.code)) continue;
+      if (f.type === "Boolean") caps.extras.push({ code: f.code, kind: "bool" });
+      else if (f.type === "Enum" && enumOpts(f.code).length) caps.extras.push({ code: f.code, kind: "enum", options: enumOpts(f.code) });
+      else if ((f.type === "Integer" || f.type === "Value") && f.values?.max !== undefined) caps.extras.push({ code: f.code, kind: "range", range: range(f.code, f) });
     }
   }
   return caps;

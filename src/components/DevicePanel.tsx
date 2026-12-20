@@ -2,7 +2,7 @@ import { DeviceIcon } from "./DeviceIcon";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Loader2, Pause, Power, Save, Snowflake, Sparkles, Sun, Trash2, X } from "lucide-react";
 import { api, categoryLabel, Device, modeLabel } from "../lib/api";
-import { buildCommands, Caps, capsFor, EFFECTS, Intent, refreshDevice, stateOf } from "../lib/devices";
+import { buildCommands, Caps, capsFor, EFFECTS, featureLabel, Intent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 import { DreamPreview } from "./DreamPreview";
 import { DREAM_PRESETS, DreamScene, encodeScene, loadCustomScenes, saveCustomScenes, sceneFromRaw } from "../lib/dreamlight";
@@ -269,6 +269,35 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
               <button className="chip fx" onClick={() => apply({ curtain: "stop" })}><Pause size={13} /> {t("panel.stop")}</button>
               <button className="chip fx" onClick={() => apply({ curtain: "close" })}>{t("panel.closeCurtain")}</button>
             </div>
+          </div>
+        )}
+        {!!caps?.extras.length && (
+          <div className="ctl-row device-control device-extras">
+            <span className="device-control-title">{t("panel.moreControls")}</span>
+            {caps.extras.map((x) => {
+              const v = cur(x.code);
+              if (x.kind === "bool") return (
+                <label key={x.code} className="extra-row">
+                  <span>{featureLabel(x.code)}</span>
+                  <input type="checkbox" role="switch" checked={v === true} disabled={busy} onChange={(e) => send([{ code: x.code, value: e.target.checked }])} />
+                </label>
+              );
+              if (x.kind === "enum") return (
+                <div key={x.code} className="climate-options">
+                  <span>{featureLabel(x.code)}</span>
+                  {x.options.map((o) => <button key={o} aria-pressed={v === o} onClick={() => send([{ code: x.code, value: o }])}>{modeLabel(o)}</button>)}
+                </div>
+              );
+              const r = x.range;
+              const num = typeof v === "number" ? v : r.min;
+              return (
+                <label key={x.code} className="extra-row">
+                  <span>{featureLabel(x.code)} <b>{num / 10 ** r.scale}</b></span>
+                  <input type="range" className="slider bright" min={r.min} max={r.max} step={r.step} defaultValue={num}
+                    onChange={(e) => { const val = +e.target.value; window.clearTimeout(timer.current); timer.current = window.setTimeout(() => send([{ code: x.code, value: val }]), 500); }} />
+                </label>
+              );
+            })}
           </div>
         )}
         {d.id.startsWith("lg:") ? (

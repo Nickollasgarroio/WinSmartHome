@@ -453,3 +453,9 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
 .schedule-alert.standalone { position: static; inset: auto; height: auto; box-sizing: border-box; justify-content: flex-start; padding: 10px; gap: 10px; background: none; backdrop-filter: none; }
 .schedule-alert.standalone .schedule-alert-card { min-width: 0; width: 100%; padding: 16px 18px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
 .schedule-alert.standalone .schedule-alert-card .actions { flex-direction: column; }
+
+/* Controles extras lidos da API (som, oscilação, trava, timer...) */
+.device-extras { display: flex; flex-direction: column; gap: 10px; }
+.device-extras .extra-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.device-extras .extra-row .slider { flex: 1; max-width: 60%; }
+.device-extras input[role="switch"] { width: 18px; height: 18px; accent-color: var(--cyan); }
