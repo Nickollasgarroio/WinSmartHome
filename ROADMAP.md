@@ -8,6 +8,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Temperatura do branco (quente ↔ fria)
 - [x] Cenas/efeitos suportados pela lâmpada ("modo festa", "modo leitura")
 - [x] Cenas de fitas dreamcolor (dreamlight_scene_mode) com catálogo próprio e cópia da cena atual
+- [x] Cenas da fita por voz ("modo aurora na fita"), incluindo cenas salvas
 - [ ] Editor de padrões próprios para fitas (cores, quantidade, modo, velocidade, brilho, segmentos e direção), além do que o Smart Life oferece
 - [ ] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
 - [x] Painel de detalhes do dispositivo com todos os controles
@@ -48,7 +49,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [ ] Clima atual e previsão (Open-Meteo, sem chave)
 - [ ] Notícias por RSS configurável, resumidas pela IA
 
-- [ ] Internacionalização da interface: idioma do sistema por padrão, troca manual, PT-BR, EN, ES, ZH, RU, IT, FR, DE e outros comuns
+- [x] Internacionalização da interface: idioma do sistema por padrão, troca manual, PT-BR, EN, ES, ZH, RU, IT, FR, DE e outros comuns
 
 ## Fase 3: Rotinas e tempo
 - [ ] Editor visual de rotinas
@@ -59,8 +60,8 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [ ] Ações de PC em rotinas (abrir apps, volume, bloquear tela)
 - [ ] Passo "esperar X" entre ações
 - [ ] Executar cenas criadas no Smart Life
-- [ ] Timer, alarme, lembretes
-- [ ] Timer em dispositivo ("desliga a TV em 30 minutos")
+- [x] Timer, alarme, lembretes
+- [x] Timer em dispositivo ("desliga a TV em 30 minutos")
 
 ## Fase 4: PC, mídia e organização
 - [ ] Controle de mídia do Windows (pausa, próxima, volume)
