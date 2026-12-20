@@ -760,5 +760,9 @@
  "routines.openLocationSettings": "Ouvrir les paramètres de localisation",
  "routines.locationSet": "Position : {lat}, {lon}",
  "rs.geoDenied": "La localisation est désactivée dans Windows. Activez-la dans Paramètres > Confidentialité > Localisation, ou saisissez-la à la main.",
- "rs.geoUnknown": "Windows n'a pas pu trouver la position. Réessayez ou saisissez-la à la main."
+ "rs.geoUnknown": "Windows n'a pas pu trouver la position. Réessayez ou saisissez-la à la main.",
+ "routines.name": "Nom",
+ "routines.minutes": "Minutes",
+ "routines.addTrigger": "Ajouter un déclencheur",
+ "routines.addStep": "Ajouter une étape"
 }

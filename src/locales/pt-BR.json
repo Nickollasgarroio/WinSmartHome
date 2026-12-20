@@ -765,5 +765,9 @@
  "routines.openLocationSettings": "Abrir permissões de localização",
  "routines.locationSet": "Localização: {lat}, {lon}",
  "rs.geoDenied": "A localização está desativada no Windows. Ative em Configurações > Privacidade > Localização, ou digite manualmente.",
- "rs.geoUnknown": "O Windows não conseguiu achar a localização agora. Tente de novo ou digite manualmente."
+ "rs.geoUnknown": "O Windows não conseguiu achar a localização agora. Tente de novo ou digite manualmente.",
+ "routines.name": "Nome",
+ "routines.minutes": "Minutos",
+ "routines.addTrigger": "Adicionar gatilho",
+ "routines.addStep": "Adicionar passo"
 }

@@ -760,5 +760,9 @@
  "routines.openLocationSettings": "Apri impostazioni posizione",
  "routines.locationSet": "Posizione: {lat}, {lon}",
  "rs.geoDenied": "La posizione è disattivata in Windows. Attivala in Impostazioni > Privacy > Posizione, o inseriscila a mano.",
- "rs.geoUnknown": "Windows non è riuscito a trovare la posizione. Riprova o inseriscila a mano."
+ "rs.geoUnknown": "Windows non è riuscito a trovare la posizione. Riprova o inseriscila a mano.",
+ "routines.name": "Nome",
+ "routines.minutes": "Minuti",
+ "routines.addTrigger": "Aggiungi attivatore",
+ "routines.addStep": "Aggiungi passo"
 }

@@ -765,5 +765,9 @@
  "routines.openLocationSettings": "Open location settings",
  "routines.locationSet": "Location: {lat}, {lon}",
  "rs.geoDenied": "Location access is off in Windows. Turn it on in Settings > Privacy > Location, or enter it manually.",
- "rs.geoUnknown": "Windows couldn't find the location now. Try again or enter it manually."
+ "rs.geoUnknown": "Windows couldn't find the location now. Try again or enter it manually.",
+ "routines.name": "Name",
+ "routines.minutes": "Minutes",
+ "routines.addTrigger": "Add trigger",
+ "routines.addStep": "Add step"
 }

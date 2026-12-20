@@ -760,5 +760,9 @@
  "routines.openLocationSettings": "位置情報の設定を開く",
  "routines.locationSet": "位置：{lat}, {lon}",
  "rs.geoDenied": "Windows の位置情報がオフです。設定 > プライバシー > 位置情報 でオンにするか、手動で入力してください。",
- "rs.geoUnknown": "Windows が位置情報を取得できませんでした。もう一度試すか、手動で入力してください。"
+ "rs.geoUnknown": "Windows が位置情報を取得できませんでした。もう一度試すか、手動で入力してください。",
+ "routines.name": "名前",
+ "routines.minutes": "分",
+ "routines.addTrigger": "トリガーを追加",
+ "routines.addStep": "ステップを追加"
 }

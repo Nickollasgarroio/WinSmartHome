@@ -760,5 +760,9 @@
  "routines.openLocationSettings": "打开位置设置",
  "routines.locationSet": "位置：{lat}, {lon}",
  "rs.geoDenied": "Windows 中的定位已关闭。请在 设置 > 隐私 > 位置 中开启，或手动输入。",
- "rs.geoUnknown": "Windows 暂时无法获取位置。请重试或手动输入。"
+ "rs.geoUnknown": "Windows 暂时无法获取位置。请重试或手动输入。",
+ "routines.name": "名称",
+ "routines.minutes": "分钟",
+ "routines.addTrigger": "添加触发条件",
+ "routines.addStep": "添加步骤"
 }
