@@ -45,7 +45,7 @@ impl LgClient {
 
     async fn call(&self, cfg: &LgConfig, method: Method, path: &str, body: Option<Value>) -> Result<Value, String> {
         if cfg.token.trim().is_empty() {
-            return Err("LG ThinQ não configurada.".into());
+            return Err(crate::i18n::t("rs.lgNotConfigured"));
         }
         let country = if cfg.country.is_empty() { "BR" } else { &cfg.country };
         let url = format!("https://api-{}.lgthinq.com{path}", region(country));
@@ -62,16 +62,17 @@ impl LgClient {
         if let Some(b) = body {
             req = req.header("x-conditional-control", "true").json(&b);
         }
-        let res = req.send().await.map_err(|e| format!("LG ThinQ: sem conexão ({e})"))?;
+        let res = req.send().await.map_err(|e| crate::i18n::tf("rs.lgOffline", &[("error", &e)]))?;
         let status = res.status();
         let v: Value = res.json().await.unwrap_or(Value::Null);
         if !status.is_success() {
             let code = v["error"]["code"].as_str().unwrap_or_default();
-            let msg = v["error"]["message"].as_str().unwrap_or("erro desconhecido");
+            let unknown = crate::i18n::t("rs.unknownError");
+            let msg = v["error"]["message"].as_str().unwrap_or(&unknown);
             let hint = match code {
-                "1218" | "1219" => " (token inválido ou expirado, gere outro em connect-pat.lgthinq.com)",
-                "1222" | "2304" | "1306" => " (aparelho sem conexão com a LG: confira o Wi-Fi dele no app LG ThinQ)",
-                _ => "",
+                "1218" | "1219" => crate::i18n::t("rs.lgTokenHint"),
+                "1222" | "2304" | "1306" => crate::i18n::t("rs.lgDeviceOfflineHint"),
+                _ => String::new(),
             };
             let err = format!("LG ThinQ {status} {code}: {msg}{hint}");
             crate::log::warn("lg", format!("{} {path}: {err}", method));
@@ -93,7 +94,7 @@ impl LgClient {
             };
             out.push(Device {
                 id: format!("{PREFIX}{id}"),
-                name: info["alias"].as_str().unwrap_or("Aparelho LG").into(),
+                name: info["alias"].as_str().map(String::from).unwrap_or_else(|| crate::i18n::t("rs.lgDevice")),
                 online,
                 category: category(kind).into(),
                 icon: String::new(),
@@ -101,7 +102,7 @@ impl LgClient {
                 status,
             });
         }
-        crate::log::info("lg", format!("{} aparelhos LG carregados", out.len()));
+        crate::log::info("lg", format!("{} LG devices loaded", out.len()));
         Ok(out)
     }
 
@@ -136,36 +137,111 @@ impl LgClient {
         if !fan.is_empty() {
             fns.push(json!({ "code": "fan_speed_enum", "type": "Enum", "values": { "range": fan } }));
         }
+        if prop["windDirection"]["rotateUpDown"]["mode"].as_array().is_some_and(|m| m.iter().any(|x| x == "w")) {
+            fns.push(json!({ "code": "swing", "type": "Boolean", "values": {} }));
+        }
+        crate::log::info("lg", format!("LG profile read: {} controls", fns.len()));
         Ok(json!({ "category": "kt", "functions": fns, "status": [] }))
     }
 
     /// Recebe comandos no formato Tuya (`[{code, value}]`) e traduz para o ThinQ.
+    ///
+    /// O ThinQ recusa comandos fora de hora (2302: estado atual, 2304: desligado), então:
+    /// lê o estado antes, liga primeiro, pula o que já está igual e espera o aparelho
+    /// aceitar a mudança de energia antes de ajustar modo, temperatura e ventilação.
     pub async fn send_commands(&self, cfg: &LgConfig, device_id: &str, commands: Value) -> Result<(), String> {
         let id = device_id.trim_start_matches(PREFIX);
-        for c in commands.as_array().cloned().unwrap_or_default() {
+        let path = format!("/devices/{id}/control");
+        let state = self.call(cfg, Method::GET, &format!("/devices/{id}/state"), None).await.unwrap_or(Value::Null);
+        let mut on = state["operation"]["airConOperationMode"].as_str().map(|m| m == "POWER_ON");
+        let mut job = state["airConJobMode"]["currentJobMode"].as_str().unwrap_or_default().to_string();
+
+        let order = |code: &str| match code {
+            "switch" => 0,
+            "mode" => 1,
+            "temp_set" => 2,
+            "fan_speed_enum" => 3,
+            _ => 4,
+        };
+        let mut cmds = commands.as_array().cloned().unwrap_or_default();
+        cmds.sort_by_key(|c| order(c["code"].as_str().unwrap_or_default()));
+        let turn_off = cmds.iter().any(|c| c["code"] == "switch" && c["value"] == false);
+        crate::log::info("lg", format!("Sending {} command(s) to LG device (power on: {on:?}, mode: {job})", cmds.len()));
+
+        for c in cmds {
+            let code = c["code"].as_str().unwrap_or_default();
             let v = &c["value"];
-            let body = match c["code"].as_str().unwrap_or_default() {
-                "switch" => json!({ "operation": { "airConOperationMode": if v.as_bool().unwrap_or(false) { "POWER_ON" } else { "POWER_OFF" } } }),
-                "temp_set" => json!({ "temperature": { "targetTemperature": v.as_f64().unwrap_or(22.0), "unit": "C" } }),
-                "mode" => json!({ "airConJobMode": { "currentJobMode": v } }),
-                "fan_speed_enum" => json!({ "airFlow": { "windStrength": v } }),
-                other => {
-                    crate::log::warn("lg", format!("Comando \"{other}\" não suportado em aparelhos LG"));
-                    continue;
+            if code != "switch" && turn_off {
+                continue; // desligando: ajustes extras seriam recusados
+            }
+            if code != "switch" && on == Some(false) {
+                crate::log::info("lg", "LG device is off, turning it on before adjusting");
+                self.control(cfg, &path, json!({ "operation": { "airConOperationMode": "POWER_ON" } })).await?;
+                on = Some(true);
+                wait_ms(2500).await;
+            }
+            match code {
+                "switch" => {
+                    let want = v.as_bool().unwrap_or(false);
+                    if on == Some(want) {
+                        crate::log::info("lg", format!("LG power already {}, skipped", if want { "on" } else { "off" }));
+                        continue;
+                    }
+                    let mode = if want { "POWER_ON" } else { "POWER_OFF" };
+                    self.control(cfg, &path, json!({ "operation": { "airConOperationMode": mode } })).await?;
+                    on = Some(want);
+                    if want {
+                        wait_ms(2500).await;
+                    }
                 }
-            };
-            let path = format!("/devices/{id}/control");
-            if let Err(e) = self.call(cfg, Method::POST, &path, Some(body.clone())).await {
-                // Alguns modelos usam `temperatureInUnits` no lugar de `temperature`
-                if c["code"] == "temp_set" {
-                    let alt = json!({ "temperatureInUnits": { "targetTemperatureC": v.as_f64().unwrap_or(22.0), "unit": "C" } });
-                    self.call(cfg, Method::POST, &path, Some(alt)).await?;
-                } else {
-                    return Err(e);
+                "mode" => {
+                    let m = v.as_str().unwrap_or_default();
+                    if m == job {
+                        continue;
+                    }
+                    self.control(cfg, &path, json!({ "airConJobMode": { "currentJobMode": m } })).await?;
+                    job = m.to_string();
                 }
+                "temp_set" => {
+                    if job == "FAN" {
+                        crate::log::warn("lg", "Target temperature ignored: LG device is in fan mode");
+                        continue;
+                    }
+                    let t = (v.as_f64().unwrap_or(22.0) * 2.0).round() / 2.0;
+                    let tries = [
+                        json!({ "temperature": { "targetTemperature": t, "unit": "C" } }),
+                        json!({ "temperature": { "coolTargetTemperature": t, "unit": "C" } }),
+                        json!({ "temperatureInUnits": { "targetTemperatureC": t, "unit": "C" } }),
+                    ];
+                    let mut last = Ok(());
+                    for body in tries {
+                        last = self.control(cfg, &path, body).await;
+                        if last.is_ok() {
+                            break;
+                        }
+                    }
+                    last?;
+                }
+                "fan_speed_enum" => self.control(cfg, &path, json!({ "airFlow": { "windStrength": v } })).await?,
+                "swing" => self.control(cfg, &path, json!({ "windDirection": { "rotateUpDown": v.as_bool().unwrap_or(false) } })).await?,
+                other => crate::log::warn("lg", format!("Command \"{other}\" not supported on LG devices")),
             }
         }
+        crate::log::info("lg", "LG commands finished");
         Ok(())
+    }
+
+    /// Envia um comando; se o aparelho ainda está mudando de estado (2302), tenta de novo uma vez.
+    async fn control(&self, cfg: &LgConfig, path: &str, body: Value) -> Result<(), String> {
+        crate::log::debug("lg", format!("POST control {body}"));
+        match self.call(cfg, Method::POST, path, Some(body.clone())).await {
+            Err(e) if e.contains(" 2302") => {
+                crate::log::warn("lg", "LG device busy (2302), retrying in 2 s");
+                wait_ms(2000).await;
+                self.call(cfg, Method::POST, path, Some(body)).await.map(|_| ())
+            }
+            r => r.map(|_| ()),
+        }
     }
 }
 
@@ -219,5 +295,11 @@ fn map_status(kind: &str, s: &Value) -> Vec<DeviceStatus> {
     }
     push("mode", s["airConJobMode"]["currentJobMode"].clone());
     push("fan_speed_enum", s["airFlow"]["windStrength"].clone());
+    push("swing", s["windDirection"]["rotateUpDown"].clone());
     out
+}
+
+/// Pausa sem travar o runtime (o aparelho precisa de um tempo após ligar).
+async fn wait_ms(ms: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_millis(ms))).await;
 }

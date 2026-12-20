@@ -1,5 +1,7 @@
 import { Device, LIGHT_CATEGORIES, Room } from "./api";
 import { EFFECTS, Intent } from "./devices";
+import { DREAM_PRESETS, DreamScene, loadCustomScenes } from "./dreamlight";
+import { getLang, t } from "./i18n";
 
 /**
  * Interpretador de comandos em pt, en, es, fr, de e it.
@@ -14,7 +16,7 @@ export type Parsed =
 export const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9%?,. ]/g, " ");
 const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
-const words = (s: string) => norm(s).replace(/[?,.]/g, " ").split(/\s+/).filter(Boolean);
+const sceneWords = (s: string) => norm(s).replace(/[?,.]/g, " ").split(/\s+/).filter(Boolean);
 
 // ---------- Vocabulário ----------
 const ON_PREFIX = ["acend", "lig", "abr", "ativ", "open", "enabl", "activat", "start", "enciend", "encend", "prend", "activ", "allum", "ouvr", "einschalt", "anschalt", "offn", "aktivier", "accend", "apri", "attiv"];
@@ -187,27 +189,27 @@ function resolveTargets(devices: Device[], rooms: Room[], terms: string[], wants
 
 function describe(intent: Intent, names: string): string {
   const parts: string[] = [];
-  if (intent.effect) parts.push(`modo ${EFFECTS[intent.effect]?.label ?? intent.effect}`);
-  if (intent.color) parts.push("cor alterada");
-  if (intent.white !== undefined) parts.push(intent.white < 30 ? "branco quente" : intent.white > 70 ? "branco frio" : "branco neutro");
+  if (intent.effect) parts.push(t("cmd.mode", { name: EFFECTS[intent.effect] ? t(EFFECTS[intent.effect].label) : intent.effect }));
+  if (intent.color) parts.push(t("cmd.colorChanged"));
+  if (intent.white !== undefined) parts.push(intent.white < 30 ? t("cmd.warmWhite") : intent.white > 70 ? t("cmd.coolWhite") : t("cmd.neutralWhite"));
   if (intent.brightness !== undefined) parts.push(`${intent.brightness}%`);
-  if (intent.brightnessDelta !== undefined) parts.push(intent.brightnessDelta > 0 ? "mais claro" : "mais escuro");
+  if (intent.brightnessDelta !== undefined) parts.push(intent.brightnessDelta > 0 ? t("cmd.brighter") : t("cmd.dimmer"));
   if (intent.temperature !== undefined) parts.push(`${intent.temperature} °C`);
-  if (intent.position !== undefined) parts.push(`${intent.position}% aberta`);
-  if (!parts.length && intent.power !== undefined) return `${intent.power ? "Ligado" : "Desligado"}: ${names}`;
+  if (intent.position !== undefined) parts.push(t("cmd.openPct", { n: intent.position }));
+  if (!parts.length && intent.power !== undefined) return t(intent.power ? "cmd.turnedOn" : "cmd.turnedOff", { names });
   return `${names}: ${parts.join(", ")}`;
 }
 
 export function lightGroups(devices: Device[], rooms: Room[]) {
   const lights = devices.filter(d => LIGHT_CATEGORIES.includes(d.category));
   return [
-    ...rooms.map(r => ({ name: "Luzes de " + r.name, targets: lights.filter(d => r.device_ids.includes(d.id)) })),
+    ...rooms.map(r => ({ name: t("cmd.roomLights", { room: r.name }), targets: lights.filter(d => r.device_ids.includes(d.id)) })),
     ...lights.map(d => ({ name: d.name, targets: [d] })),
   ].filter(g => g.targets.length);
 }
 
 export function readSuggestion(raw: string, groups: ReturnType<typeof lightGroups>) {
-  const invalid = "Não consegui interpretar o pedido. Informe a luz ou o cômodo e o ajuste desejado.";
+  const invalid = t("cmd.invalidSuggestion");
   let data;
   try { data = JSON.parse(raw); } catch { throw Error(invalid); }
   if (!data || typeof data !== "object") throw Error(invalid);
@@ -229,22 +231,77 @@ export function readSuggestion(raw: string, groups: ReturnType<typeof lightGroup
 export function clockAnswer(text: string, now = new Date()) {
   const q = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/[?!.]+$/, "");
   if (/^(que horas?( sao| e)?|qual (e )?a hora)( agora)?$/.test(q))
-    return now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return now.toLocaleTimeString(getLang(), { hour: "2-digit", minute: "2-digit" });
   if (/^(que dia e hoje|qual (e )?a data( de hoje)?|data de hoje|que dia da semana e hoje)$/.test(q))
-    return now.toLocaleDateString("pt-BR", { dateStyle: "full" });
+    return now.toLocaleDateString(getLang(), { dateStyle: "full" });
+  return smallTalk(q, now);
+}
+
+/** Cumprimentos, agradecimentos e despedidas respondidos sem IA. `q` já normalizado. */
+function smallTalk(q: string, now: Date) {
+  const s = q.replace(/[,!.?]/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(oi|ola|opa|e ai|eai|hey|alo)( tudo (bem|bom|certo))?$/.test(s) ||
+      /^(bom dia|boa tarde|boa noite)$/.test(s)) {
+    const h = now.getHours();
+    const period = t(h < 12 ? "cmd.goodMorning" : h < 18 ? "cmd.goodAfternoon" : "cmd.goodEvening");
+    return t(/tudo/.test(s) ? "cmd.greetAllGood" : "cmd.greet", { period });
+  }
+  if (/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa])( (mesmo|demais))?$/.test(s)) return t("cmd.welcome");
+  if (/^(tchau|ate (mais|logo|amanha|depois)|falou|flw|adeus|boa noite tchau)$/.test(s)) return t("cmd.bye");
+}
+
+/** Apelidos extras das cenas prontas (palavras já normalizadas). */
+const SCENE_ALIASES: Record<string, string[]> = {
+  glacier: ["artico", "artica", "polar", "gelo", "gelado", "arctic", "ice"],
+  ocean: ["mar", "sea"],
+  fire: ["fogo", "lareira", "fire"],
+  sunset: ["entardecer", "sunset"],
+};
+const SCENE_TRIGGER = ["cena", "cenas", "scene", "escena", "scena", "szene", "modo"];
+const words = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+
+/** Procura uma cena de fita dreamcolor citada no texto (personalizadas primeiro). */
+export function matchDreamScene(text: string): DreamScene | null {
+  const tw = new Set(sceneWords(text));
+  const triggered = [...tw].some((w) => SCENE_TRIGGER.includes(w));
+  let best: { sc: DreamScene; score: number } | null = null;
+  for (const sc of [...loadCustomScenes(), ...DREAM_PRESETS]) {
+    const names = [sc.name, sc.custom ? "" : t(`dream.${sc.id}`)].filter(Boolean);
+    let score = 0;
+    for (const n of names) {
+      const nw = sceneWords(n);
+      const hits = nw.filter((w) => tw.has(w)).length;
+      if (nw.length && hits === nw.length) score = Math.max(score, 2 + hits);
+      else if (triggered && hits) score = Math.max(score, hits);
+    }
+    if (triggered && (SCENE_ALIASES[sc.id] ?? []).some((a) => tw.has(a))) score = Math.max(score, 2);
+    if (score && (!best || score > best.score)) best = { sc, score };
+  }
+  return best && (triggered || best.score >= 3) ? best.sc : null;
 }
 
 export function parseCommand(text: string, devices: Device[], rooms: Room[] = []): Parsed {
+  const scene = matchDreamScene(text);
+  if (scene) {
+    const lights = devices.filter((d) => LIGHT_CATEGORIES.includes(d.category));
+    const named = resolveTargets(lights, rooms, parseIntent(text).terms, false, false);
+    const strips = lights.filter((d) => d.category === "dd");
+    const targets = named.length ? named : strips.length ? strips : lights;
+    if (!targets.length) return { error: t("cmd.noDeviceNamed") };
+    const intent: Intent = { dreamScene: scene };
+    const label = scene.custom ? scene.name : t(`dream.${scene.id}`);
+    return { kind: "action", intent, targets, summary: `${label}: ${targets.map((d) => d.name).join(", ")}` };
+  }
   const p = parseIntent(text);
   const targets = resolveTargets(devices, rooms, p.terms, p.wantsLight, p.wantsAll);
   const intent = { ...p.intent };
 
   if (p.query && intent.power === undefined && !Object.keys(intent).length) {
-    if (!targets.length) return { unknownCommand: !p.wantsLight && !p.wantsAll, error: "Não encontrei esse dispositivo." };
+    if (!targets.length) return { unknownCommand: !p.wantsLight && !p.wantsAll, error: t("cmd.deviceNotFound") };
     return { kind: "query", targets };
   }
-  if (!Object.keys(intent).length) return { unknownCommand: true, error: 'Não entendi. Tente "acenda a luz da sala", "luz do quarto azul", "luz em 50%".' };
-  if (!targets.length) return { error: "Não encontrei nenhum dispositivo com esse nome." };
+  if (!Object.keys(intent).length) return { unknownCommand: true, error: t("cmd.notUnderstood") };
+  if (!targets.length) return { error: t("cmd.noDeviceNamed") };
 
   // Para cortinas, a porcentagem é a abertura
   if (targets.every(isCurtain) && intent.brightness !== undefined) {

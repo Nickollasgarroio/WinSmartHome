@@ -50,6 +50,18 @@ pub struct AppConfig {
     /// Segundos que o card fica na tela depois de executar o comando
     pub card_hold_secs: f32,
     pub rooms: Vec<Room>,
+    /// Falar as respostas do assistente com o Piper (offline)
+    pub tts_enabled: bool,
+    /// Gênero da voz: "female" | "male" (o idioma sem esse gênero usa a voz padrão)
+    pub tts_gender: String,
+    /// Velocidade da fala: 1.0 = normal
+    pub tts_speed: f32,
+    /// Modo econômico: modelos menores e liberação mais cedo (menos RAM e GPU)
+    pub economy_mode: bool,
+    /// Minutos sem uso até liberar Whisper e Ollama da memória
+    pub idle_minutes: u32,
+    /// Atualizar sozinho pelas releases do GitHub (verifica, baixa e instala em segundo plano)
+    pub auto_update: bool,
 }
 
 impl Default for AppConfig {
@@ -67,6 +79,12 @@ impl Default for AppConfig {
             card_hold_secs: 1.0,
             rooms: Vec::new(),
             show_on_wake: true,
+            tts_enabled: true,
+            tts_gender: "female".into(),
+            tts_speed: 1.0,
+            economy_mode: false,
+            idle_minutes: 30,
+            auto_update: true,
         }
     }
 }
@@ -95,6 +113,6 @@ impl AppConfig {
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(path, json).map_err(|e| format!("Falha ao salvar config: {e}"))
+        std::fs::write(path, json).map_err(|e| crate::i18n::tf("rs.saveConfigFail", &[("error", &e)]))
     }
 }

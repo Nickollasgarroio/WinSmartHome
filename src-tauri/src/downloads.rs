@@ -30,7 +30,7 @@ async fn manifest(http: &reqwest::Client) -> Value {
         let Ok(res) = http.get(url).send().await else { continue };
         if let Ok(remote) = res.json::<Value>().await {
             if remote["assets"].is_object() && remote["version"].as_u64().unwrap_or(0) >= min_version {
-                crate::log::info("download", format!("Usando manifesto remoto: {url}"));
+                crate::log::info("download", format!("Using remote manifest: {url}"));
                 return remote;
             }
         }
@@ -68,7 +68,7 @@ async fn github_asset(http: &reqwest::Client, repo: &str, pattern: &str) -> Opti
 
 async fn source_urls(http: &reqwest::Client, key: &str) -> Result<Vec<String>, String> {
     let m = manifest(http).await;
-    let sources = m["assets"][key].as_array().cloned().ok_or(format!("Item de download desconhecido: {key}"))?;
+    let sources = m["assets"][key].as_array().cloned().ok_or_else(|| crate::i18n::tf("rs.unknownDownload", &[("key", &key)]))?;
     let mut urls = Vec::new();
     for s in sources {
         if let Some(u) = s["url"].as_str() {
@@ -76,34 +76,37 @@ async fn source_urls(http: &reqwest::Client, key: &str) -> Result<Vec<String>, S
         } else if let (Some(repo), Some(pat)) = (s["github"].as_str(), s["pattern"].as_str()) {
             match github_asset(http, repo, pat).await {
                 Some(u) => urls.push(u),
-                None => crate::log::warn("download", format!("GitHub {repo}: nenhum arquivo \"{pat}\"")),
+                None => crate::log::warn("download", format!("GitHub {repo}: no file matching \"{pat}\"")),
             }
         }
     }
     if urls.is_empty() {
-        return Err(format!("Nenhuma fonte disponível para {key}."));
+        return Err(crate::i18n::tf("rs.noSource", &[("key", &key)]));
     }
     Ok(urls)
 }
 
 async fn fetch<F: FnMut(&[u8]) -> Result<(), String>>(app: &AppHandle, http: &reqwest::Client, url: &str, stage: &str, mut sink: F) -> Result<(), String> {
-    let mut res = http.get(url).send().await.map_err(|e| format!("Falha no download: {e}"))?;
+    let mut res = http.get(url).send().await.map_err(|e| crate::i18n::tf("rs.downloadFail", &[("error", &e)]))?;
     if !res.status().is_success() {
-        return Err(format!("Falha no download ({}): {url}", res.status()));
+        return Err(crate::i18n::tf("rs.downloadFailStatus", &[("status", &res.status()), ("url", &url)]));
     }
     let total = res.content_length().unwrap_or(0);
     let (mut got, mut last) = (0u64, u64::MAX);
-    while let Some(chunk) = res.chunk().await.map_err(|e| format!("Falha no download: {e}"))? {
+    while let Some(chunk) = res.chunk().await.map_err(|e| crate::i18n::tf("rs.downloadFail", &[("error", &e)]))? {
         sink(&chunk)?;
         got += chunk.len() as u64;
         let pct = if total > 0 { got * 100 / total } else { 0 };
         if pct != last {
+            if pct / 10 != last / 10 || last == u64::MAX {
+                crate::log::info("download", format!("{stage}: {pct}% ({} of {} MB)", got / 1_048_576, total / 1_048_576));
+            }
             last = pct;
             progress(app, stage, pct);
         }
     }
     if total > 0 && got < total {
-        return Err("Download incompleto.".into());
+        return Err(crate::i18n::t("rs.downloadIncomplete"));
     }
     Ok(())
 }
@@ -117,11 +120,11 @@ pub async fn bytes(app: &AppHandle, key: &str, stage: &str) -> Result<Vec<u8>, S
         crate::log::info("download", format!("{stage}: {url}"));
         match fetch(app, &http, &url, stage, |c| { buf.extend_from_slice(c); Ok(()) }).await {
             Ok(()) => {
-                crate::log::info("download", format!("{stage}: concluído ({} MB)", buf.len() / 1_048_576));
+                crate::log::info("download", format!("{stage}: done ({} MB)", buf.len() / 1_048_576));
                 return Ok(buf);
             }
             Err(e) => {
-                crate::log::warn("download", format!("{stage}: fonte falhou, tentando a próxima: {e}"));
+                crate::log::warn("download", format!("{stage}: source failed, trying next: {e}"));
                 last_err = e
             }
         }
@@ -141,11 +144,11 @@ pub async fn to_file(app: &AppHandle, key: &str, dest: &Path, stage: &str) -> Re
         drop(f);
         match res {
             Ok(()) => {
-                crate::log::info("download", format!("{stage}: concluído"));
+                crate::log::info("download", format!("{stage}: done"));
                 return std::fs::rename(&tmp, dest).map_err(|e| e.to_string());
             }
             Err(e) => {
-                crate::log::warn("download", format!("{stage}: fonte falhou, tentando a próxima: {e}"));
+                crate::log::warn("download", format!("{stage}: source failed, trying next: {e}"));
                 last_err = e
             }
         }

@@ -5,6 +5,7 @@
 import { api, Device, DeviceSpec, SpecFunction } from "./api";
 import { log } from "./logger";
 import { DREAM_PRESETS, DreamScene, encodeScene } from "./dreamlight";
+import { t } from "./i18n";
 
 export type Range = { code: string; min: number; max: number; scale: number; step: number };
 export type Caps = {
@@ -54,7 +55,7 @@ export function getSpec(d: Device): Promise<DeviceSpec | null> {
     specCache.set(
       d.id,
       api.deviceSpec(d.id).catch((e) => {
-        log("warn", "tuya", `Sem especificação de "${d.name}": ${e}`);
+        log("warn", "tuya", `No specification for "${d.name}": ${e}`);
         specCache.delete(d.id);
         return null;
       }),
@@ -170,14 +171,14 @@ export function stateOf(d: Device, caps: Caps) {
 type Unit = { mode: "static" | "jump" | "gradient"; speed: number; h?: number; s?: number; v?: number; bright?: number; temp?: number };
 /** Efeitos do app: estáticos (cor/branco/brilho) ou animados (cena scene_data_v2). */
 export const EFFECTS: Record<string, { label: string; static?: Intent; units?: Unit[] }> = {
-  reading: { label: "Leitura", static: { white: 85, brightness: 100 } },
-  work: { label: "Trabalho", static: { white: 100, brightness: 100 } },
-  relax: { label: "Relaxar", static: { white: 10, brightness: 45 } },
-  night: { label: "Noite", static: { white: 0, brightness: 5 } },
-  movie: { label: "Cinema", static: { color: { h: 235, s: 90 }, brightness: 12 } },
-  romance: { label: "Romântico", static: { color: { h: 340, s: 85 }, brightness: 30 } },
-  party: { label: "Festa", units: [0, 60, 120, 180, 240, 300].map((h) => ({ mode: "jump", speed: 20, h, s: 1000, v: 1000 })) },
-  rainbow: { label: "Arco-íris", units: [0, 60, 120, 180, 240, 300].map((h) => ({ mode: "gradient", speed: 60, h, s: 1000, v: 1000 })) },
+  reading: { label: "fx.reading", static: { white: 85, brightness: 100 } },
+  work: { label: "fx.work", static: { white: 100, brightness: 100 } },
+  relax: { label: "fx.relax", static: { white: 10, brightness: 45 } },
+  night: { label: "fx.night", static: { white: 0, brightness: 5 } },
+  movie: { label: "fx.movie", static: { color: { h: 235, s: 90 }, brightness: 12 } },
+  romance: { label: "fx.romance", static: { color: { h: 340, s: 85 }, brightness: 30 } },
+  party: { label: "fx.party", units: [0, 60, 120, 180, 240, 300].map((h) => ({ mode: "jump", speed: 20, h, s: 1000, v: 1000 })) },
+  rainbow: { label: "fx.rainbow", units: [0, 60, 120, 180, 240, 300].map((h) => ({ mode: "gradient", speed: 60, h, s: 1000, v: 1000 })) },
 };
 
 function sceneJson(units: Unit[]) {
@@ -274,7 +275,7 @@ export async function executeIntent(devices: Device[], intent: Intent): Promise<
       try {
         const caps = await capsFor(d);
         const cmds = buildCommands(d, caps, intent);
-        if (!cmds.length) throw new Error("O aparelho não suporta essa ação.");
+        if (!cmds.length) throw new Error(t("cmd.unsupported"));
         await api.sendCommands(d.id, cmds);
         ok.push(d);
       } catch (e) {

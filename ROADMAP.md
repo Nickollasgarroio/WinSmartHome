@@ -40,12 +40,15 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Instalar, iniciar e desinstalar o Ollama e escolher, baixar e remover modelos pelo app (falta teste real)
 - [x] Whisper sob demanda e encerrado junto com o app (economia de ~500 MB por processo)
 - [ ] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
-- [ ] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável
+- [x] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável
 - [ ] IA opcional: Ollama local (padrão) ou Gemini / Groq com chave gratuita
+- [ ] Provedores pagos opcionais (futuro): ChatGPT (OpenAI) e Claude (Anthropic), com chave do usuário
 - [ ] IA interpreta comandos em linguagem natural e entende pedidos livres ("clima de cinema na sala") e responde perguntas gerais
 - [x] Hora e data
 - [ ] Clima atual e previsão (Open-Meteo, sem chave)
 - [ ] Notícias por RSS configurável, resumidas pela IA
+
+- [ ] Internacionalização da interface: idioma do sistema por padrão, troca manual, PT-BR, EN, ES, ZH, RU, IT, FR, DE e outros comuns
 
 ## Fase 3: Rotinas e tempo
 - [ ] Editor visual de rotinas
@@ -73,3 +76,10 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 ## Validação Tuya
 - [x] Cliente experimental TuyaOpen AP sem PIN com simulação TLS local
 - [ ] Validar com firmware físico e definir distribuição do runtime para Windows
+
+## Funcionalidades futuras (anotadas)
+
+- [x] Atualização automática pelo GitHub (código e workflow prontos; falta gerar a chave, pôr a chave pública no tauri.conf.json e publicar a primeira release, ver docs/RELEASES.md): o app consulta as releases do GitHub, baixa e instala a versão nova em segundo plano e se atualiza sem ação do usuário. Opção nas Configurações para desativar. Logs de verificação, download (progresso em marcos de 10%), instalação e falha.
+- [x] Instalador (NSIS, pasta data com config, logs, voice, ollama/app, ollama/models, downloads e temp; ver docs/RELEASES.md): o usuário escolhe a pasta de instalação. Dentro dela, uma estrutura de subpastas para tudo o que o app baixa (modelos de IA, Ollama, Whisper, vozes, logs etc.), para o usuário saber exatamente onde cada coisa fica no PC.
+- [x] Desinstalador: remove o app e oferece apagar as pastas de downloads.
+- [x] Registro no Windows: o app aparece em "Adicionar ou remover programas" (Aplicativos instalados), com desinstalação por lá.

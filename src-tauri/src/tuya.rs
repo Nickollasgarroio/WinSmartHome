@@ -83,7 +83,7 @@ impl TuyaClient {
     /// `url` = path + query (query em ordem alfabética, exigido pela assinatura).
     async fn raw(&self, cfg: &TuyaConfig, method: Method, url: &str, body: Option<&Value>, token: &str) -> Result<Value, String> {
         if cfg.access_id.is_empty() || cfg.access_secret.is_empty() {
-            return Err("Configure Access ID e Secret da Tuya em Configurações.".into());
+            return Err(crate::i18n::t("rs.tuyaConfigure"));
         }
         let body_str = body.map(|b| b.to_string()).unwrap_or_default();
         let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis().to_string();
@@ -109,16 +109,16 @@ impl TuyaClient {
             .send()
             .await
             .map_err(|e| {
-                let kind = if e.is_timeout() { "tempo esgotado" } else if e.is_connect() { "conexão indisponível" } else { "envio interrompido" };
-                crate::log::warn("tuya", format!("Falha de rede ({kind})"));
-                "Sem conexão com a Tuya.".to_string()
+                let kind = if e.is_timeout() { "timeout" } else if e.is_connect() { "connection unavailable" } else { "send interrupted" };
+                crate::log::warn("tuya", format!("Network failure ({kind})"));
+                crate::i18n::t("rs.tuyaOffline")
             })?
             .json()
             .await
-            .map_err(|e| format!("Resposta inválida da Tuya: {}", e.without_url()))?;
+            .map_err(|e| crate::i18n::tf("rs.tuyaInvalid", &[("error", &e.without_url())]))?;
         if res["success"].as_bool() != Some(true) {
-            crate::log::error("tuya", format!("{} → {} (código {})", url.split("/tokens/").next().unwrap_or_default(), res["msg"].as_str().unwrap_or("erro"), res["code"]));
-            return Err(format!("Tuya: {} (código {})", res["msg"].as_str().unwrap_or("erro"), res["code"]));
+            crate::log::error("tuya", format!("{} → {} (code {})", url.split("/tokens/").next().unwrap_or_default(), res["msg"].as_str().unwrap_or("error"), res["code"]));
+            return Err(crate::i18n::tf("rs.tuyaError", &[("msg", &res["msg"].as_str().map(String::from).unwrap_or_else(|| crate::i18n::t("rs.error"))), ("code", &res["code"])]));
         }
         Ok(res["result"].clone())
     }
@@ -139,7 +139,7 @@ impl TuyaClient {
     async fn call(&self, cfg: &TuyaConfig, method: Method, url: &str, body: Option<&Value>) -> Result<Value, String> {
         let first = self.call_once(cfg, method.clone(), url, body).await;
         // Repetir apenas leituras com falha de transporte, com nova assinatura.
-        if method == Method::GET && first.as_ref().err().map(String::as_str) == Some("Sem conexão com a Tuya.") {
+        if method == Method::GET && first.as_ref().err() == Some(&crate::i18n::t("rs.tuyaOffline")) {
             crate::tokio_sleep(2).await;
             return self.call_once(cfg, method, url, body).await;
         }
@@ -173,7 +173,7 @@ impl TuyaClient {
             for d in r["devices"].as_array().cloned().unwrap_or_default() {
                 out.push(Device {
                     id: d["id"].as_str().unwrap_or_default().into(),
-                    name: d["name"].as_str().unwrap_or("Sem nome").into(),
+                    name: d["name"].as_str().map(String::from).unwrap_or_else(|| crate::i18n::t("rs.unnamed")),
                     online: d["online"].as_bool().unwrap_or(false),
                     category: d["category"].as_str().unwrap_or_default().into(),
                     icon: d["icon"].as_str().unwrap_or_default().into(),
@@ -303,7 +303,7 @@ impl TuyaClient {
             *self.last_owner.lock().unwrap() = owner;
             Ok(())
         } else {
-            Err("A Tuya não confirmou a exclusão do dispositivo.".into())
+            Err(crate::i18n::t("rs.removeNotConfirmed"))
         }
     }
 
@@ -312,23 +312,23 @@ impl TuyaClient {
         let r = self.call(cfg, Method::GET, "/v1.0/iot-01/associated-users/devices?size=1", None).await?;
         let Some(dev) = r["devices"].get(0) else {
             return self.last_owner.lock().unwrap().clone().ok_or_else(||
-                "Não encontrei a conta pelo cadastro de aparelhos. Vincule o Smart Life e adicione o primeiro aparelho pelo celular.".into());
+                crate::i18n::t("rs.accountNotFound"));
         };
         if let Some(uid) = dev["uid"].as_str().filter(|u| !u.is_empty()) {
             return Ok(uid.into());
         }
         let id = dev["id"].as_str().unwrap_or_default();
         let d = self.call(cfg, Method::GET, &format!("/v1.0/devices/{id}"), None).await?;
-        d["uid"].as_str().map(String::from).ok_or_else(|| "Não achei o usuário da conta Smart Life.".into())
+        d["uid"].as_str().map(String::from).ok_or_else(|| crate::i18n::t("rs.userNotFound"))
     }
 
     /// Token de pareamento (vale 10 min). Devolve o texto que vai para o aparelho: região + token + segredo.
     pub async fn pairing_token(&self, cfg: &TuyaConfig, uid: &str, time_zone: &str) -> Result<(String, String), String> {
         let body = json!({ "uid": uid, "paring_type": "AP", "time_zone_id": time_zone });
         let r = self.call(cfg, Method::POST, "/v1.0/device/paring/token", Some(&body)).await?;
-        let token = r["token"].as_str().ok_or("A Tuya não devolveu o token de pareamento.")?.to_string();
-        let region = r["region"].as_str().filter(|s| !s.is_empty()).ok_or("A Tuya não informou a região do pareamento.")?;
-        let secret = r["secret"].as_str().filter(|s| !s.is_empty()).ok_or("A Tuya devolveu dados de pareamento incompletos.")?;
+        let token = r["token"].as_str().ok_or_else(|| crate::i18n::t("rs.noPairToken"))?.to_string();
+        let region = r["region"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| crate::i18n::t("rs.noPairRegion"))?;
+        let secret = r["secret"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| crate::i18n::t("rs.pairIncomplete"))?;
         let full = format!("{region}{token}{secret}");
         Ok((token, full))
     }
@@ -350,16 +350,16 @@ impl TuyaClient {
 fn parse_pairing_result(result: &Value) -> (Vec<String>, Vec<String>) {
     let devices = result["success"].as_array().into_iter().flatten()
         .map(|d| d["name"].as_str().filter(|n| !n.is_empty())
-            .or(d["device_id"].as_str()).or(d["id"].as_str()).unwrap_or("Dispositivo").to_owned())
+            .or(d["device_id"].as_str()).or(d["id"].as_str()).map(String::from).unwrap_or_else(|| crate::i18n::t("rs.device")))
         .collect();
     let failures = ["failed", "error"].iter()
         .filter_map(|key| result[*key].as_array()).flatten()
         .map(|d| {
             let msg = d["msg"].as_str().filter(|m| !m.is_empty())
-                .or(d["name"].as_str()).or(d.as_str()).unwrap_or("Falha sem descrição");
+                .or(d["name"].as_str()).or(d.as_str()).map(String::from).unwrap_or_else(|| crate::i18n::t("rs.noDescription"));
             match &d["code"] {
-                Value::String(code) => format!("{msg} (código {code})"),
-                Value::Number(code) => format!("{msg} (código {code})"),
+                Value::String(code) => crate::i18n::tf("rs.withCode", &[("msg", &msg), ("code", &code)]),
+                Value::Number(code) => crate::i18n::tf("rs.withCode", &[("msg", &msg), ("code", &code)]),
                 _ => msg.to_owned(),
             }
         }).collect();

@@ -3,3 +3,8 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 *.log
+
+# Chaves de assinatura do atualizador (nunca versionar)
+*.key
+*.key.pub
+.tauri/

@@ -10,5 +10,5 @@ export function log(level: Level, source: string, msg: string) {
 /** Captura erros não tratados da interface. */
 export function installErrorLogging() {
   window.addEventListener("error", (e) => log("error", "ui", `${e.message} (${e.filename?.split("/").pop()}:${e.lineno})`));
-  window.addEventListener("unhandledrejection", (e) => log("error", "ui", `Promessa rejeitada: ${String(e.reason)}`));
+  window.addEventListener("unhandledrejection", (e) => log("error", "ui", `Unhandled rejection: ${String(e.reason)}`));
 }

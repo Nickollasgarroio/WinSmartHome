@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 
 export type TuyaConfig = { access_id: string; access_secret: string; region: string };
@@ -15,6 +16,12 @@ export type AppConfig = {
   show_on_wake: boolean;
   card_hold_secs: number;
   rooms: Room[];
+  tts_enabled: boolean;
+  tts_gender: string;
+  tts_speed: number;
+  economy_mode: boolean;
+  idle_minutes: number;
+  auto_update: boolean;
 };
 export type Room = { id: string; name: string; icon: string; device_ids: string[] };
 type MinMax = { min?: number; max?: number; scale?: number; step?: number };
@@ -70,23 +77,12 @@ export const api = {
   voiceListenNow: () => invoke<void>("voice_listen_now"),
 };
 
-export const REGIONS: Record<string, string> = {
-  us: "América (Brasil usa esta)",
-  eus: "América do Leste",
-  eu: "Europa Central",
-  weu: "Europa Ocidental",
-  in: "Índia",
-  cn: "China",
-};
+export const REGIONS = ["us", "eus", "eu", "weu", "in", "cn"];
+export const regionLabel = (r: string) => t(`region.${r}`);
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  dj: "Lâmpada", dd: "Fita LED", fwd: "Luz ambiente", xdd: "Plafon", dc: "Cordão de luz",
-  kg: "Interruptor", tgkg: "Dimmer", tgq: "Dimmer", cz: "Tomada", pc: "Régua",
-  lg: "Aparelho LG", kj: "Purificador", cs: "Desumidificador", jsq: "Umidificador", sd: "Robô aspirador",
-  cl: "Cortina", clkg: "Cortina", fs: "Ventilador", kt: "Ar-condicionado", wk: "Termostato",
-  sp: "Câmera", ms: "Fechadura", mcs: "Sensor de porta", pir: "Sensor de presença",
-  wsdcg: "Sensor de temperatura", infrared_ac: "Ar (IR)", wnykq: "Controle IR",
-};
+const CATEGORIES = ["dj", "dd", "fwd", "xdd", "dc", "kg", "tgkg", "tgq", "cz", "pc", "lg", "kj", "cs", "jsq", "sd", "cl", "clkg", "fs", "kt", "wk", "sp", "ms", "mcs", "pir", "wsdcg", "infrared_ac", "wnykq"];
+/** Nome traduzido da categoria Tuya, se conhecida. */
+export const categoryLabel = (c: string): string | undefined => (CATEGORIES.includes(c) ? t(`cat.${c}`) : undefined);
 
 export const LIGHT_CATEGORIES = ["dj", "dd", "fwd", "xdd", "dc", "tgkg", "tgq"];
 
@@ -105,15 +101,15 @@ export function iconUrl(d: Device) {
   return d.icon ? (d.icon.startsWith("http") ? d.icon : `https://images.tuyaus.com/${d.icon}`) : "";
 }
 
-export const LANGUAGES: Record<string, string> = {
-  pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", de: "Alemão", it: "Italiano", auto: "Detectar automaticamente",
-};
+/** Idiomas do reconhecimento de voz (nomes traduzidos na interface). */
+export const VOICE_LANGUAGES = ["pt", "en", "es", "fr", "de", "it", "auto"];
+export const voiceLangLabel = (c: string) => t(`voiceLang.${c}`);
 
-/** Nomes amigáveis para valores de modo/vento vindos das marcas (LG, Tuya…). */
-export const MODE_LABELS: Record<string, string> = {
-  COOL: "Frio", HEAT: "Quente", AIR_DRY: "Seco", FAN: "Ventilar", AUTO: "Auto", AI: "IA", ENERGY_SAVING: "Economia",
-  AIR_CLEAN: "Purificar", cold: "Frio", hot: "Quente", wet: "Seco", wind: "Ventilar", auto: "Auto",
-  LOW: "Baixo", MID: "Médio", HIGH: "Alto", SLOW: "Lento", POWER: "Turbo", NATURE: "Natural", LOW_MID: "Baixo/Médio", MID_HIGH: "Médio/Alto",
-  low: "Baixo", middle: "Médio", high: "Alto",
+/** Valores de modo/vento vindos das marcas (LG, Tuya…) → chaves de tradução. */
+const MODE_KEYS: Record<string, string> = {
+  COOL: "acmode.cool", HEAT: "acmode.heat", AIR_DRY: "acmode.dry", FAN: "acmode.fan", AUTO: "acmode.auto", AI: "acmode.ai", ENERGY_SAVING: "acmode.eco",
+  AIR_CLEAN: "acmode.purify", cold: "acmode.cool", hot: "acmode.heat", wet: "acmode.dry", wind: "acmode.fan", auto: "acmode.auto",
+  LOW: "fan.low", MID: "fan.mid", HIGH: "fan.high", SLOW: "fan.slow", POWER: "fan.turbo", NATURE: "fan.nature", LOW_MID: "fan.lowMid", MID_HIGH: "fan.midHigh",
+  low: "fan.low", middle: "fan.mid", high: "fan.high",
 };
-export const modeLabel = (v: string) => MODE_LABELS[v] ?? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase().replace(/_/g, " ");
+export const modeLabel = (v: string) => (MODE_KEYS[v] ? t(MODE_KEYS[v]) : v.charAt(0).toUpperCase() + v.slice(1).toLowerCase().replace(/_/g, " "));

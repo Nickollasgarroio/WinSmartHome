@@ -4,28 +4,245 @@
   "update_urls": [],
   "assets": {
     "ollama_setup_windows": [
-      { "url": "https://ollama.com/download/OllamaSetup.exe" },
-      { "github": "ollama/ollama", "pattern": "OllamaSetup.exe" }
+      {
+        "url": "https://ollama.com/download/OllamaSetup.exe"
+      },
+      {
+        "github": "ollama/ollama",
+        "pattern": "OllamaSetup.exe"
+      }
     ],
     "vosk_lib_windows": [
-      { "github": "alphacep/vosk-api", "pattern": "vosk-win64-*.zip" },
-      { "url": "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip" }
+      {
+        "github": "alphacep/vosk-api",
+        "pattern": "vosk-win64-*.zip"
+      },
+      {
+        "url": "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip"
+      }
     ],
     "vosk_model_pt": [
-      { "url": "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip" },
-      { "url": "https://huggingface.co/alphacep/vosk-model-small-pt/resolve/main/vosk-model-small-pt-0.3.zip" }
+      {
+        "url": "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip"
+      },
+      {
+        "url": "https://huggingface.co/alphacep/vosk-model-small-pt/resolve/main/vosk-model-small-pt-0.3.zip"
+      }
     ],
     "whisper_bin_cpu_windows": [
-      { "github": "ggml-org/whisper.cpp", "pattern": "whisper-bin-x64.zip" },
-      { "github": "ggerganov/whisper.cpp", "pattern": "whisper-bin-x64.zip" }
+      {
+        "github": "ggml-org/whisper.cpp",
+        "pattern": "whisper-bin-x64.zip"
+      },
+      {
+        "github": "ggerganov/whisper.cpp",
+        "pattern": "whisper-bin-x64.zip"
+      }
     ],
     "whisper_bin_cuda_windows": [
-      { "github": "ggml-org/whisper.cpp", "pattern": "whisper-*cu*-12*x64.zip" },
-      { "github": "ggerganov/whisper.cpp", "pattern": "whisper-*cu*-12*x64.zip" }
+      {
+        "github": "ggml-org/whisper.cpp",
+        "pattern": "whisper-*cu*-12*x64.zip"
+      },
+      {
+        "github": "ggerganov/whisper.cpp",
+        "pattern": "whisper-*cu*-12*x64.zip"
+      }
+    ],
+    "whisper_model_base": [
+      {
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
+      },
+      {
+        "url": "https://huggingface.co/ggml-org/whisper.cpp/resolve/main/ggml-base.bin"
+      }
     ],
     "whisper_model_turbo": [
-      { "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" },
-      { "url": "https://huggingface.co/ggml-org/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" }
+      {
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+      },
+      {
+        "url": "https://huggingface.co/ggml-org/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+      }
+    ],
+    "piper_windows": [
+      {
+        "github": "rhasspy/piper",
+        "pattern": "piper_windows_amd64.zip"
+      },
+      {
+        "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
+      }
+    ],
+    "piper_voice_pt_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx"
+      }
+    ],
+    "piper_voice_pt_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json"
+      }
+    ],
+    "piper_voice_en_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+      }
+    ],
+    "piper_voice_en_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+      }
+    ],
+    "piper_voice_en_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/medium/en_US-ryan-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx"
+      }
+    ],
+    "piper_voice_en_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/medium/en_US-ryan-medium.onnx.json"
+      }
+    ],
+    "piper_voice_es_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx"
+      }
+    ],
+    "piper_voice_es_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json"
+      }
+    ],
+    "piper_voice_es_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_AR/daniela/high/es_AR-daniela-high.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_AR/daniela/high/es_AR-daniela-high.onnx"
+      }
+    ],
+    "piper_voice_es_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_AR/daniela/high/es_AR-daniela-high.onnx.json"
+      }
+    ],
+    "piper_voice_fr_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
+      }
+    ],
+    "piper_voice_fr_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json"
+      }
+    ],
+    "piper_voice_fr_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx"
+      }
+    ],
+    "piper_voice_fr_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx.json"
+      }
+    ],
+    "piper_voice_de_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx"
+      }
+    ],
+    "piper_voice_de_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json"
+      }
+    ],
+    "piper_voice_de_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx"
+      }
+    ],
+    "piper_voice_de_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx.json"
+      }
+    ],
+    "piper_voice_it_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/it/it_IT/paola/medium/it_IT-paola-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/it_IT-paola-medium.onnx"
+      }
+    ],
+    "piper_voice_it_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/it/it_IT/paola/medium/it_IT-paola-medium.onnx.json"
+      }
+    ],
+    "piper_voice_ru_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx"
+      }
+    ],
+    "piper_voice_ru_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json"
+      }
+    ],
+    "piper_voice_ru_male": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx"
+      }
+    ],
+    "piper_voice_ru_male_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json"
+      }
+    ],
+    "piper_voice_zh_female": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/zh/zh_CN/huayan/medium/zh_CN-huayan-medium.onnx"
+      },
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/huayan/medium/zh_CN-huayan-medium.onnx"
+      }
+    ],
+    "piper_voice_zh_female_config": [
+      {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/zh/zh_CN/huayan/medium/zh_CN-huayan-medium.onnx.json"
+      }
     ]
-  }
+  },
+  "_doc_piper": "Vozes do Piper fixadas na tag v1.0.0 de rhasspy/piper-voices: a configuração do ramo main usa fonemas de vários caracteres que o piper.exe 2023.11.14-2 não aceita."
 }

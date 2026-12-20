@@ -1,3 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
+import { runScheduledAction, ScheduleAlert } from "./components/Schedule";
+import type { ScheduleItem } from "./lib/schedule";
 import { Check, CircleAlert, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -11,10 +14,12 @@ import { Console } from "./pages/Console";
 import { DevicePanel } from "./components/DevicePanel";
 import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
 import { log } from "./lib/logger";
+import { t, useLang } from "./lib/i18n";
 
-const TITLES: Record<Page, string> = { assistant: "Assistente", home: "Casa", devices: "Dispositivos", console: "Console", settings: "Configurações" };
+const TITLES: Record<Page, string> = { assistant: "nav.assistant", home: "nav.home", devices: "nav.devices", console: "nav.console", settings: "nav.settings" };
 
 export default function App() {
+  useLang();
   const [guided, setGuided] = useState(false);
   const [page, setPage] = useState<Page>("assistant");
   const [devices, setDevices] = useState<Device[]>([]);
@@ -27,6 +32,15 @@ export default function App() {
   const roomsRef = useRef<Room[]>([]);
   const [pair, setPair] = useState<{ state: "running" | "success" | "error"; text: string } | null>(null);
   const [panel, setPanel] = useState<Device | null>(null);
+  // Downloads do Ollama (instalador e modelos), exibidos no rodapé
+  const [ollamaJob, setOllamaJob] = useState<{ text: string; pct: number } | null>(null);
+
+  // Deixa o modelo de IA carregado para o primeiro pedido não esperar a carga inicial
+  useEffect(() => {
+    const m = localStorage.ollamaModel;
+    // No modo econômico o modelo só carrega no primeiro pedido
+    if (m) api.getConfig().then((c) => { if (!c.economy_mode) return invoke("ollama_warm", { model: m }); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     api.getConfig().then((c) => {
@@ -44,7 +58,7 @@ export default function App() {
       const cfg = await api.getConfig();
       await api.saveConfig({ ...cfg, rooms: r });
     } catch (e) {
-      log("error", "app", `Falha ao salvar cômodos: ${e}`);
+      log("error", "app", `Failed to save rooms: ${e}`);
     }
   }, []);
   const [voiceState, setVoiceState] = useState<VoiceState>("off");
@@ -63,7 +77,7 @@ export default function App() {
       api.voiceSetHints(`Acenda, apague, ligue, desligue, abra, feche. ${d.map((x) => x.name).join(", ")}.`).catch(() => {});
       setError(null);
       setConnected(true);
-      log("info", "tuya", `${d.length} dispositivos carregados (${d.filter((x) => x.online).length} online)`);
+      log("info", "tuya", `${d.length} devices loaded (${d.filter((x) => x.online).length} online)`);
       return d;
     } catch (e) {
       setError(String(e));
@@ -77,12 +91,24 @@ export default function App() {
   const ensureDevices = useCallback(async () => (devicesRef.current.length ? devicesRef.current : load()), [load]);
 
   useEffect(() => {
-    load().catch(() => {});
+    // Na abertura o backend pode ainda não estar pronto: tenta de novo até conectar
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connect = (attempt: number) => {
+      load().catch((e) => {
+        if (!alive || attempt >= 10) return;
+        const wait = Math.min(2000 * (attempt + 1), 10000);
+        log("warn", "tuya", `Initial device load failed (attempt ${attempt + 1}), retrying in ${wait} ms: ${String(e)}`);
+        timer = setTimeout(() => connect(attempt + 1), wait);
+      });
+    };
+    connect(0);
     const un = listen("hotkey", () => {
       setPage("assistant");
       setFocusSignal((n) => n + 1);
     });
     const subs = [
+      listen<ScheduleItem>("schedule-action", (e) => { runScheduledAction(e.payload).then(() => load().catch(() => {})); }),
       listen<string>("pair-progress", (e) => setPair((p) => p?.state === "running" ? { ...p, text: e.payload } : p)),
       un,
       listen<VoiceState>("voice-state", (e) => {
@@ -90,7 +116,14 @@ export default function App() {
         if (e.payload === "listening") { setPage("assistant"); setPartial(""); }
       }),
       listen<string>("voice-partial", (e) => setPartial(e.payload)),
-      listen<InstallProgress>("voice-install", (e) => setInstall(e.payload)),
+      listen<InstallProgress>("voice-install", (e) => {
+        if (e.payload.stage !== "Ollama") return setInstall(e.payload);
+        setOllamaJob(e.payload.pct >= 100 ? null : { text: t("app.ollamaInstaller"), pct: e.payload.pct });
+      }),
+      listen<{ model: string; status: string; pct: number }>("ollama-pull", (e) => {
+        const done = e.payload.status === "success";
+        setOllamaJob(done ? null : { text: t("app.ollamaModel", { model: e.payload.model }), pct: e.payload.pct });
+      }),
       listen<string | null>("voice-install-done", (e) => {
         setInstall(null);
         if (e.payload) setVoiceError({ id: Date.now(), text: e.payload });
@@ -101,23 +134,23 @@ export default function App() {
         setVoiceCommand({ id: Date.now(), text: e.payload });
       }),
     ];
-    return () => { subs.forEach((p) => p.then((f) => f())); };
+    return () => { alive = false; clearTimeout(timer); subs.forEach((p) => p.then((f) => f())); };
   }, [load]);
 
   async function startPair(device: string, home: string, password: string, modern: boolean) {
-    setPair({ state: "running", text: "Iniciando pareamento…" });
+    setPair({ state: "running", text: t("app.pairStart") });
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
       const names = await api.pairDevice(device, home, password, tz, modern);
       try {
         await load();
-        setPair({ state: "success", text: "Dispositivo adicionado: " + names.join(", ") });
+        setPair({ state: "success", text: t("app.pairAdded", { names: names.join(", ") }) });
       } catch {
-        setPair({ state: "success", text: "Pareamento confirmado. Atualize a lista de dispositivos." });
+        setPair({ state: "success", text: t("app.pairConfirmed") });
       }
     } catch (e) {
-      log("error", "pareamento", String(e));
-      setPair({ state: "running", text: "Conferindo a lista de dispositivos…" });
+      log("error", "pairing", String(e));
+      setPair({ state: "running", text: t("app.checkingList") });
       await load().catch(() => {});
       setPair({ state: "error", text: String(e) });
     }
@@ -140,7 +173,7 @@ export default function App() {
     <div className="app">
       <Sidebar page={page} onChange={setPage} connected={connected} />
       <main>
-        <TitleBar title={TITLES[page]} />
+        <TitleBar title={t(TITLES[page])} />
         <div className="content">
           {page === "assistant" && <Assistant rooms={rooms} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
@@ -150,13 +183,32 @@ export default function App() {
           {page === "settings" && <Settings guided={guided} complete={() => { localStorage.setupDone = "1"; setGuided(false); setPage("assistant"); }} install={install} onSaved={() => { load().catch(() => {}); api.getConfig().then((c) => { roomsRef.current = c.rooms; setRooms(c.rooms); }); }} />}
           {panel && <DevicePanel device={panel} onRemove={removeDevice} onClose={() => setPanel(null)} onChange={(nd) => update(devicesRef.current.map((x) => (x.id === nd.id ? nd : x)))} />}
         </div>
+        <div className="footer-slot"><div className="footer-stack">
+        {install && (
+          <div className="pair-status running" role="status">
+            <Loader2 className="spin" size={18} />
+            <span>{t("app.preparingVoice", { stage: install.stage })}</span>
+            <div className="progress"><i style={{ width: `${install.pct}%` }} /></div>
+            <b>{install.pct}%</b>
+          </div>
+        )}
+        {ollamaJob && (
+          <div className="pair-status running" role="status">
+            <Loader2 className="spin" size={18} />
+            <span>{ollamaJob.text}</span>
+            <div className="progress"><i style={{ width: `${ollamaJob.pct}%` }} /></div>
+            <b>{ollamaJob.pct}%</b>
+          </div>
+        )}
         {pair && (
           <div className={"pair-status " + pair.state} role={pair.state === "error" ? "alert" : "status"}>
             {pair.state === "running" ? <Loader2 className="spin" size={18} /> : pair.state === "success" ? <Check size={18} /> : <CircleAlert size={18} />}
             <span>{pair.text}</span>
-            {pair.state !== "running" && <button className="icon-btn" aria-label="Fechar aviso" onClick={() => setPair(null)}><X size={16} /></button>}
+            {pair.state !== "running" && <button className="icon-btn" aria-label={t("app.closeNotice")} onClick={() => setPair(null)}><X size={16} /></button>}
           </div>
         )}
+        </div></div>
+        <ScheduleAlert />
       </main>
     </div>
   );

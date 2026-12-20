@@ -1,5 +1,16 @@
 # WinSmartHome
 
+## Logs
+- Tudo o que o código executa deve gerar log pelo módulo `log` (Rust) ou `log_frontend` (interface): início, fim e falha de instalações, downloads, processos iniciados ou encerrados, mudanças de status e comandos enviados.
+- Todo progresso em % deve ser registrado no log, em marcos de 10% (e 100% ao concluir), além do evento para a interface.
+- Mensagens de log sem credenciais, senhas, tokens ou chaves.
+
+## Idiomas
+- O app deve ser multilíngue: interface, mensagens, erros, assistente e voz. O idioma padrão é o do sistema, com troca manual nas configurações.
+- Suportar ao menos português (Brasil), inglês, espanhol, chinês (simplificado), russo, italiano, francês, alemão e outros idiomas comuns.
+- Nenhum texto visível fixo no código: usar chaves de tradução, com fallback para inglês.
+- Exceção: logs são escritos apenas em inglês e não são traduzidos.
+
 ## Continuidade obrigatória em todos os chats
 
 - No início de cada chat, antes de trabalhar no projeto, leia as 10 entradas mais recentes de `contexto_atual.md` na raiz do repositório. Cada título de nível 3 (###) inicia uma entrada. Se houver menos de 10, leia todas.

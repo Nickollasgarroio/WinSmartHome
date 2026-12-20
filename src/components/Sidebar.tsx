@@ -1,14 +1,15 @@
 import { Cpu, Home, Mic, Settings, Terminal } from "lucide-react";
 import logo from "../logo.png";
+import { t } from "../lib/i18n";
 
 export type Page = "assistant" | "home" | "devices" | "console" | "settings";
 
 const ITEMS: { id: Page; label: string; icon: typeof Mic }[] = [
-  { id: "assistant", label: "Assistente", icon: Mic },
-  { id: "home", label: "Casa", icon: Home },
-  { id: "devices", label: "Dispositivos", icon: Cpu },
-  { id: "settings", label: "Configurações", icon: Settings },
-  { id: "console", label: "Console", icon: Terminal },
+  { id: "assistant", label: "nav.assistant", icon: Mic },
+  { id: "home", label: "nav.home", icon: Home },
+  { id: "devices", label: "nav.devices", icon: Cpu },
+  { id: "settings", label: "nav.settings", icon: Settings },
+  { id: "console", label: "nav.console", icon: Terminal },
 ];
 
 export function Sidebar({ page, onChange, connected }: { page: Page; onChange: (p: Page) => void; connected: boolean | null }) {
@@ -20,15 +21,15 @@ export function Sidebar({ page, onChange, connected }: { page: Page; onChange: (
       </div>
       <nav>
         {ITEMS.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={page === id ? "active" : ""} onClick={() => onChange(id)} title={label}>
+          <button key={id} className={page === id ? "active" : ""} onClick={() => onChange(id)} title={t(label)}>
             <Icon size={20} strokeWidth={1.7} />
-            <span className="nav-label">{label}</span>
+            <span className="nav-label">{t(label)}</span>
           </button>
         ))}
       </nav>
       <div className={`conn ${connected ? "ok" : connected === false ? "err" : ""}`}>
         <i />
-        <span>{connected ? "Conectado" : connected === false ? "Tuya desconectada" : "Verificando…"}</span>
+        <span>{connected ? t("conn.ok") : connected === false ? t("conn.tuyaOff") : t("conn.checking")}</span>
       </div>
     </aside>
   );

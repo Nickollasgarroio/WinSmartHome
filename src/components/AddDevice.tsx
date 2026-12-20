@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bluetooth, Laptop, Loader2, RefreshCw, Smartphone, Sparkles, Wifi, X } from "lucide-react";
 
 import { api, Device, WifiNetwork } from "../lib/api";
+import { t } from "../lib/i18n";
 export type StartPair = (device: string, home: string, password: string, modern: boolean) => void;
 
 /**
@@ -16,20 +17,20 @@ export function AddDevice({ devices, onClose, onFound, onPair }: { onPair: Start
     <div className="modal-bg" onClick={() => setLeaving(true)}>
       {leaving && (
         <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
-          <h3 id="leave-title">Sair da configuração?</h3>
-          <span className="hint">Se sair, você perderá as escolhas desta etapa.</span>
+          <h3 id="leave-title">{t("add.leaveTitle")}</h3>
+          <span className="hint">{t("add.leaveHint")}</span>
           <div className="pair-actions">
-            <button className="btn ghost danger" onClick={onClose}>Sair</button>
-            <button className="btn primary" autoFocus onClick={() => setLeaving(false)}>Continuar configuração</button>
+            <button className="btn ghost danger" onClick={onClose}>{t("add.leave")}</button>
+            <button className="btn primary" autoFocus onClick={() => setLeaving(false)}>{t("add.keepGoing")}</button>
           </div>
         </div>
       )}
       <div className="modal" style={leaving ? { display: "none" } : undefined} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-x" onClick={() => setLeaving(true)} aria-label="Fechar"><X size={18} /></button>
-        <h3><Sparkles size={18} /> Adicionar dispositivo</h3>
+        <button className="modal-x" onClick={() => setLeaving(true)} aria-label={t("common.close")}><X size={18} /></button>
+        <h3><Sparkles size={18} /> {t("add.title")}</h3>
         <div className="tabs">
-          <button className={mode === "pc" ? "active" : ""} onClick={() => setMode("pc")}><Laptop size={16} /> Pelo PC</button>
-          <button className={mode === "phone" ? "active" : ""} onClick={() => setMode("phone")}><Smartphone size={16} /> Pelo celular</button>
+          <button className={mode === "pc" ? "active" : ""} onClick={() => setMode("pc")}><Laptop size={16} /> {t("add.byPc")}</button>
+          <button className={mode === "phone" ? "active" : ""} onClick={() => setMode("phone")}><Smartphone size={16} /> {t("add.byPhone")}</button>
         </div>
         {mode === "pc" ? <PairByPc onPair={onPair} /> : <PairByPhone devices={devices} onFound={onFound} />}
       </div>
@@ -79,10 +80,10 @@ function PairByPc({ onPair }: { onPair: StartPair }) {
   return (
     <>
       <p className="hint">{step === 1
-        ? "1 de 2. Coloque o aparelho em modo AP (piscando devagar). Escolha apenas a rede aberta criada por ele."
-        : "2 de 2. Escolha uma rede de 2,4 GHz. O PC vai se conectar a " + deviceNet + " e depois voltar à rede original."}</p>
+        ? t("add.step1")
+        : t("add.step2", { net: deviceNet })}</p>
       <label>
-        {step === 1 ? "Rede do aparelho" : "Wi-Fi da casa"}
+        {step === 1 ? t("add.deviceNet") : t("add.homeWifi")}
         <div className="row">
           <select disabled={scanning} value={selected?.ssid ?? ""} onChange={(e) => {
             setResult(null);
@@ -90,32 +91,32 @@ function PairByPc({ onPair }: { onPair: StartPair }) {
             if (step === 1) setDeviceNet(e.target.value);
             else setHome(e.target.value);
           }}>
-            <option value="">{scanning ? "Procurando…" : options.length ? "Selecione uma rede" : "Nenhuma rede encontrada"}</option>
+            <option value="">{scanning ? t("add.searching") : options.length ? t("add.selectNet") : t("add.noNet")}</option>
             {options.map((n) => <option key={n.ssid} value={n.ssid}>
-              {n.ssid}{n.device ? " (aparelho)" : ""} · {n.signal}%{n.band24 ? " · 2,4 GHz" : ""}
+              {n.ssid}{n.device ? t("add.deviceTag") : ""} · {n.signal}%{n.band24 ? t("add.band24") : ""}
             </option>)}
           </select>
-          <button className="btn ghost" onClick={scan} disabled={scanning} title="Atualizar redes">
+          <button className="btn ghost" onClick={scan} disabled={scanning} title={t("add.refreshNets")}>
             <RefreshCw size={16} className={scanning ? "spin" : ""} />
           </button>
         </div>
       </label>
       {step === 1 ? (
-        <button className="btn primary" disabled={scanning || !selected} onClick={() => setStep(2)}>Continuar</button>
+        <button className="btn primary" disabled={scanning || !selected} onClick={() => setStep(2)}>{t("common.continue")}</button>
       ) : (
         <>
-          <label>Protocolo do aparelho
+          <label>{t("add.protocol")}
             <select value={modern ? "tls" : "udp"} onChange={e => setModern(e.target.value === "tls")}>
-              <option value="tls">TuyaOpen AP sem PIN (experimental)</option>
-              <option value="udp">AP antigo (UDP sem criptografia)</option>
+              <option value="tls">{t("add.tls")}</option>
+              <option value="udp">{t("add.udp")}</option>
             </select>
           </label>
-          <small className="hint">Confira se a rede pertence ao seu aparelho. O modo experimental usa uma chave compartilhada e não identifica o aparelho individualmente.</small>
-          {selected && !selected.open && <label>Senha do Wi-Fi<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} disabled={scanning} /></label>}
+          <small className="hint">{t("add.checkNet")}</small>
+          {selected && !selected.open && <label>{t("add.wifiPassword")}<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} disabled={scanning} /></label>}
           <div className="pair-actions">
-            <button type="button" className="btn ghost" disabled={scanning} onClick={() => { setStep(1); setPass(""); setResult(null); }}>Voltar</button>
+            <button type="button" className="btn ghost" disabled={scanning} onClick={() => { setStep(1); setPass(""); setResult(null); }}>{t("common.back")}</button>
             <button className="btn primary" onClick={() => onPair(deviceNet, home, selected?.open ? "" : pass, modern)} disabled={scanning || !selected || (!selected.open && !pass)}>
-              <Wifi size={16} /> Parear em segundo plano
+              <Wifi size={16} /> {t("add.pairBg")}
             </button>
           </div>
         </>
@@ -152,13 +153,13 @@ function PairByPhone({ devices, onFound }: { devices: Device[]; onFound: (d: Dev
   return (
     <>
       <ol className="steps">
-        <li><Smartphone size={18} /> Abra o app <b>Smart Life</b> (ou <b>LG ThinQ</b>) no celular e toque em <b>+ → Adicionar dispositivo</b>.</li>
-        <li><Bluetooth size={18} /> Deixe o Bluetooth e a localização do celular ligados para ele achar o aparelho.</li>
-        <li><Wifi size={18} /> Escolha sua rede Wi-Fi de 2,4 GHz e conclua.</li>
+        <li><Smartphone size={18} /> {t("add.phone1a")} <b>Smart Life</b> ({t("add.or")} <b>LG ThinQ</b>) {t("add.phone1b")} <b>{t("add.addDeviceBtn")}</b>.</li>
+        <li><Bluetooth size={18} /> {t("add.phone2")}</li>
+        <li><Wifi size={18} /> {t("add.phone3")}</li>
       </ol>
       <div className="scan">
         <Loader2 size={18} className="spin" />
-        {found.length ? `${found.length} novo(s) dispositivo(s) encontrado(s)!` : "Procurando novos dispositivos na sua conta…"}
+        {found.length ? t("add.foundN", { n: found.length }) : t("add.lookingAccount")}
       </div>
       {found.map((d) => <div key={d.id} className="found">✓ {d.name}</div>)}
       {error && <div className="alert">{error}</div>}

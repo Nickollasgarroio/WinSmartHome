@@ -1,11 +1,12 @@
 import { DeviceIcon } from "./DeviceIcon";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Loader2, Pause, Power, Save, Snowflake, Sparkles, Sun, Trash2, X } from "lucide-react";
-import { api, CATEGORY_LABELS, Device, modeLabel } from "../lib/api";
+import { api, categoryLabel, Device, modeLabel } from "../lib/api";
 import { buildCommands, Caps, capsFor, EFFECTS, Intent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 import { DreamPreview } from "./DreamPreview";
 import { DREAM_PRESETS, DreamScene, encodeScene, loadCustomScenes, saveCustomScenes, sceneFromRaw } from "../lib/dreamlight";
+import { t } from "../lib/i18n";
 
 const SWATCHES: { h: number; s: number }[] = [
   { h: 0, s: 100 }, { h: 28, s: 100 }, { h: 52, s: 100 }, { h: 120, s: 100 }, { h: 180, s: 100 },
@@ -36,13 +37,13 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
     try {
       const status = await api.deviceStatus(d.id);
       const raw = status.find((s) => s.code === caps.dream)?.value;
-      const scene = typeof raw === "string" ? sceneFromRaw(raw, sceneName.trim() || `Minha cena ${customScenes.length + 1}`) : null;
-      if (!scene) return setSceneMsg("Não foi possível ler a cena atual da fita.");
+      const scene = typeof raw === "string" ? sceneFromRaw(raw, sceneName.trim() || t("panel.myScene", { n: customScenes.length + 1 })) : null;
+      if (!scene) return setSceneMsg(t("panel.sceneReadFail"));
       storeScenes([...customScenes, scene]);
       setSceneName("");
-      setSceneMsg(`Cena "${scene.name}" salva.`);
+      setSceneMsg(t("panel.sceneSaved", { name: scene.name }));
     } catch (e) {
-      setSceneMsg(`Falha ao ler a fita: ${e}`);
+      setSceneMsg(t("panel.stripReadFail", { error: String(e) }));
     }
   }
 
@@ -106,13 +107,13 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
     return (
       <div className="modal-bg">
         <div className="modal panel-device" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
-          <h3 id="remove-title">Excluir {d.name}?</h3>
-          <p className="hint">O dispositivo será removido da conta Tuya / Smart Life e de todos os cômodos. Para usá-lo novamente, será necessário pareá-lo de novo.</p>
+          <h3 id="remove-title">{t("panel.removeTitle", { name: d.name })}</h3>
+          <p className="hint">{t("panel.removeHint")}</p>
           {error && <div className="alert" role="alert">{error}</div>}
           <div className="chips">
-            <button className="btn ghost" autoFocus disabled={removing} onClick={() => { setConfirming(false); setError(null); }}>Cancelar</button>
+            <button className="btn ghost" autoFocus disabled={removing} onClick={() => { setConfirming(false); setError(null); }}>{t("common.cancel")}</button>
             <button className="btn ghost danger" disabled={removing} onClick={remove}>
-              <Trash2 size={15} /> {removing ? "Excluindo..." : "Confirmar exclusão"}
+              <Trash2 size={15} /> {removing ? t("panel.removing") : t("panel.confirmRemove")}
             </button>
           </div>
         </div>
@@ -130,33 +131,33 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className={`modal panel-device${isLight ? " light-panel" : ""}${pairedLightControls ? " paired-light-controls" : ""}`} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-x" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+        <button className="modal-x" onClick={onClose} aria-label={t("common.close")}><X size={18} /></button>
         <div className="pd-head">
           <DeviceIcon device={d} />
           <div>
             <h3>{d.name}</h3>
-            <p className="hint">{CATEGORY_LABELS[d.category] ?? d.product_name} · {d.online ? "online" : "offline"}{busy && <Loader2 size={12} className="spin" style={{ marginLeft: 6 }} />}</p>
+            <p className="hint">{categoryLabel(d.category) ?? d.product_name} · {d.online ? t("common.online") : t("common.offline").toLowerCase()}{busy && <Loader2 size={12} className="spin" style={{ marginLeft: 6 }} />}</p>
           </div>
           {caps?.power && (
-            <button className={`power-btn ${st?.on ? "on" : ""}`} onClick={() => apply({ power: !st?.on })} aria-label="Ligar/desligar" aria-pressed={!!st?.on}>
+            <button className={`power-btn ${st?.on ? "on" : ""}`} onClick={() => apply({ power: !st?.on })} aria-label={t("panel.power")} aria-pressed={!!st?.on}>
               <Power size={22} />
             </button>
           )}
         </div>
 
-        {!caps && <div className="scan"><Loader2 size={16} className="spin" /> Lendo recursos do aparelho…</div>}
+        {!caps && <div className="scan"><Loader2 size={16} className="spin" /> {t("panel.loadingCaps")}</div>}
         {error && <div className="alert">{error}</div>}
 
         {caps?.dream && (
           <div className="panel-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "light"} onClick={() => setTab("light")}><Sun size={15} /> Luz</button>
-            <button role="tab" aria-selected={tab === "scenes"} onClick={() => setTab("scenes")}><Sparkles size={15} /> Cenas</button>
+            <button role="tab" aria-selected={tab === "light"} onClick={() => setTab("light")}><Sun size={15} /> {t("panel.tabLight")}</button>
+            <button role="tab" aria-selected={tab === "scenes"} onClick={() => setTab("scenes")}><Sparkles size={15} /> {t("panel.tabScenes")}</button>
           </div>
         )}
 
         {showLight && caps && (caps.bright || caps.colour) && bright !== null && (
           <label className="ctl-row device-control paired-light-control">
-            <span className="device-control-title"><Sun size={15} /> Brilho <b>{bright}%</b></span>
+            <span className="device-control-title"><Sun size={15} /> {t("panel.brightness")} <b>{bright}%</b></span>
             <input type="range" min={1} max={100} value={bright} className="slider bright" style={{ backgroundImage: `linear-gradient(90deg, var(--cyan) ${bright}%, #283549 ${bright}%)` }}
               onChange={(e) => { const v = +e.target.value; setBright(v); apply({ brightness: v }, 350); }} />
             <div className="device-scale"><span>1%</span><span>100%</span></div>
@@ -165,35 +166,35 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
 
         {showLight && caps?.temp && (
           <label className="ctl-row device-control paired-light-control">
-            <span className="device-control-title"><Snowflake size={15} /> Temperatura da luz {white !== null && <b>{white < 30 ? "quente" : white > 70 ? "frio" : "neutro"}</b>}</span>
+            <span className="device-control-title"><Snowflake size={15} /> {t("panel.lightTemp")} {white !== null && <b>{white < 30 ? t("panel.warm") : white > 70 ? t("panel.cold") : t("panel.neutral")}</b>}</span>
             <input type="range" min={0} max={100} value={white ?? 50} className="slider temp"
               onChange={(e) => { const v = +e.target.value; setWhite(v); apply({ white: v }, 350); }} />
-            <div className="device-scale"><span>Quente</span><span>Frio</span></div>
+            <div className="device-scale"><span>{t("panel.warmScale")}</span><span>{t("panel.coldScale")}</span></div>
           </label>
         )}
 
         {showLight && caps?.colour && (
           <div className="ctl-row device-control">
-            <span className="device-control-title">Cor {st?.mode === "colour" && <i className="dot" style={{ background: `hsl(${hue ?? 0} 90% 55%)` }} />}</span>
-            <input type="range" min={0} max={359} value={hue ?? 0} aria-label="Cor" className="slider hue"
+            <span className="device-control-title">{t("panel.color")} {st?.mode === "colour" && <i className="dot" style={{ background: `hsl(${hue ?? 0} 90% 55%)` }} />}</span>
+            <input type="range" min={0} max={359} value={hue ?? 0} aria-label={t("panel.color")} className="slider hue"
               onChange={(e) => { const v = +e.target.value; setHue(v); apply({ color: { h: v, s: 100 } }, 350); }} />
             <div className="swatches">
               {SWATCHES.map((c) => (
-                <button key={c.h} style={{ background: `hsl(${c.h} ${c.s}% 55%)` }} onClick={() => { setHue(c.h); apply({ color: c }); }} aria-label={`Cor ${c.h}`} />
+                <button key={c.h} style={{ background: `hsl(${c.h} ${c.s}% 55%)` }} onClick={() => { setHue(c.h); apply({ color: c }); }} aria-label={t("panel.colorN", { h: c.h })} />
               ))}
-              {caps.temp && <button className="white" onClick={() => apply({ white: 50 })} aria-label="Branco" />}
+              <button className="white" onClick={() => apply(caps.temp ? { white: 50 } : { color: { h: 0, s: 0 } })} aria-label={t("panel.white")} />
             </div>
           </div>
         )}
 
         {showLight && isLight && (caps?.colour || caps?.temp) && (
           <div className="ctl-row device-effects">
-            <span><Sparkles size={15} /> Efeitos</span>
+            <span><Sparkles size={15} /> {t("panel.effects")}</span>
             <div className="device-preset-grid">
               {Object.entries(EFFECTS)
                 .filter(([, fx]) => !fx.units || caps?.scene || caps?.colour)
                 .filter(([, fx]) => !fx.static?.color || caps?.colour)
-                .map(([k, fx]) => <button key={k} className="chip fx" onClick={() => apply({ effect: k })}>{fx.label}</button>)}
+                .map(([k, fx]) => <button key={k} className="chip fx" onClick={() => apply({ effect: k })}>{t(fx.label)}</button>)}
             </div>
           </div>
         )}
@@ -204,18 +205,18 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
               {[...customScenes, ...DREAM_PRESETS].map((sc) => (
                 <div key={sc.id} className="dream-card-wrap">
                   <button className="dream-card" aria-pressed={cur(caps.dream!) === encodeScene(sc)} onClick={() => apply({ dreamScene: sc })}>
-                    <b>{sc.name}</b>
+                    <b>{sc.custom ? sc.name : t(`dream.${sc.id}`)}</b>
                     <DreamPreview scene={sc} />
                   </button>
                   {sc.custom && (
-                    <button className="dream-del" aria-label={`Excluir ${sc.name}`} onClick={() => storeScenes(customScenes.filter((x) => x.id !== sc.id))}><X size={13} /></button>
+                    <button className="dream-del" aria-label={t("panel.deleteScene", { name: sc.name })} onClick={() => storeScenes(customScenes.filter((x) => x.id !== sc.id))}><X size={13} /></button>
                   )}
                 </div>
               ))}
             </div>
             <div className="dream-save">
-              <input value={sceneName} placeholder="Nome da cena atual" onChange={(e) => setSceneName(e.target.value)} />
-              <button className="chip fx" onClick={saveCurrentScene}><Save size={14} /> Salvar cena atual</button>
+              <input value={sceneName} placeholder={t("panel.sceneName")} onChange={(e) => setSceneName(e.target.value)} />
+              <button className="chip fx" onClick={saveCurrentScene}><Save size={14} /> {t("panel.saveScene")}</button>
             </div>
             {sceneMsg && <small className="muted">{sceneMsg}</small>}
           </div>
@@ -223,7 +224,7 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
 
         {caps?.effects.map((fx) => (
           <div key={fx.code} className="ctl-row device-effects">
-            <span><Sparkles size={15} /> Cenas do aparelho</span>
+            <span><Sparkles size={15} /> {t("panel.deviceScenes")}</span>
             <div className="device-preset-grid">
               {fx.options.map((o) => <button key={o} className="chip fx" aria-pressed={cur(fx.code) === o} onClick={() => apply({ deviceEffect: { code: fx.code, value: o } })}>{o.replace(/_/g, " ")}</button>)}
             </div>
@@ -233,13 +234,13 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
         {caps?.setTemp && (
           <div className="climate">
             <div className="stepper">
-              <button aria-label="Diminuir temperatura" onClick={() => apply({ temperature: (st?.temperature ?? 22) - 1 })}><Minus size={18} /></button>
-              <div><span>Temperatura</span><b>{st?.temperature ?? "--"} <small>°C</small></b></div>
-              <button aria-label="Aumentar temperatura" onClick={() => apply({ temperature: (st?.temperature ?? 22) + 1 })}><Plus size={18} /></button>
+              <button aria-label={t("panel.tempDown")} onClick={() => apply({ temperature: (st?.temperature ?? 22) - 1 })}><Minus size={18} /></button>
+              <div><span>{t("panel.temperature")}</span><b>{st?.temperature ?? "--"} <small>°C</small></b></div>
+              <button aria-label={t("panel.tempUp")} onClick={() => apply({ temperature: (st?.temperature ?? 22) + 1 })}><Plus size={18} /></button>
             </div>
             {caps.acMode && (
               <div className="climate-options">
-                <span>Modo</span>
+                <span>{t("panel.mode")}</span>
                 {caps.acMode.options.map((o) => (
                   <button key={o} aria-pressed={cur(caps.acMode!.code) === o} onClick={() => setEnum(caps.acMode!.code, o)}>{modeLabel(o)}</button>
                 ))}
@@ -247,7 +248,7 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
             )}
             {caps.fan && (
               <div className="climate-options">
-                <span>Ventilação</span>
+                <span>{t("panel.fan")}</span>
                 {caps.fan.options.map((o) => (
                   <button key={o} aria-pressed={cur(caps.fan!.code) === o} onClick={() => setEnum(caps.fan!.code, o)}>{modeLabel(o)}</button>
                 ))}
@@ -258,27 +259,27 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
 
         {(caps?.position || caps?.control) && (
           <div className="ctl-row device-control">
-            <span className="device-control-title">Cortina {st?.position !== undefined && <b>{st.position}% aberta</b>}</span>
+            <span className="device-control-title">{t("panel.curtain")} {st?.position !== undefined && <b>{t("panel.curtainOpenPct", { n: st.position })}</b>}</span>
             {caps.position && (
-              <input type="range" min={0} max={100} defaultValue={st?.position ?? 0} aria-label="Abertura da cortina" className="slider bright"
+              <input type="range" min={0} max={100} defaultValue={st?.position ?? 0} aria-label={t("panel.curtainLevel")} className="slider bright"
                 onChange={(e) => apply({ position: +e.target.value }, 400)} />
             )}
             <div className="device-preset-grid">
-              <button className="chip fx" onClick={() => apply({ curtain: "open" })}>Abrir</button>
-              <button className="chip fx" onClick={() => apply({ curtain: "stop" })}><Pause size={13} /> Parar</button>
-              <button className="chip fx" onClick={() => apply({ curtain: "close" })}>Fechar</button>
+              <button className="chip fx" onClick={() => apply({ curtain: "open" })}>{t("panel.open")}</button>
+              <button className="chip fx" onClick={() => apply({ curtain: "stop" })}><Pause size={13} /> {t("panel.stop")}</button>
+              <button className="chip fx" onClick={() => apply({ curtain: "close" })}>{t("panel.closeCurtain")}</button>
             </div>
           </div>
         )}
         {d.id.startsWith("lg:") ? (
-          <p className="hint">Para excluir este dispositivo, use o aplicativo LG ThinQ no celular.</p>
+          <p className="hint">{t("panel.lgRemoveHint")}</p>
         ) : (
           <button className="btn ghost danger" disabled={busy} onClick={() => {
             window.clearTimeout(timer.current);
             setError(null);
             setConfirming(true);
           }}>
-            <Trash2 size={15} /> Excluir dispositivo
+            <Trash2 size={15} /> {t("panel.removeDevice")}
           </button>
         )}
       </div>

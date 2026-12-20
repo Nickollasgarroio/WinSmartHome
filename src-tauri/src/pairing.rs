@@ -47,7 +47,7 @@ fn netsh(args: &[&str]) -> Result<String, String> {
     if !out.status.success() {
         let low = text.to_lowercase();
         if low.contains("location") || low.contains("localiza") {
-            return Err("O Windows bloqueou a busca de redes: ative a Localização em Configurações → Privacidade → Localização (e permita apps da área de trabalho).".into());
+            return Err(crate::i18n::t("rs.wifiScanBlocked"));
         }
         return Err(format!("netsh falhou: {}", text.trim()));
     }
@@ -145,7 +145,7 @@ fn connect_open(ssid: &str, profile: &str) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    Err(format!("Não consegui entrar na rede \"{ssid}\". Confira se o aparelho está piscando devagar."))
+    Err(crate::i18n::tf("rs.joinFail", &[("ssid", &ssid)]))
 }
 
 fn reconnect(original: Option<&(String, String)>, temp: &str) -> Result<(), String> {
@@ -153,13 +153,13 @@ fn reconnect(original: Option<&(String, String)>, temp: &str) -> Result<(), Stri
     let Some((ssid, profile)) = original else { return Ok(()); };
     if current().is_some_and(|(s, _)| s == *ssid) { return Ok(()); }
     netsh(&["wlan", "connect", &format!("name={profile}")])
-        .map_err(|_| "Reconecte o PC ao Wi-Fi original e atualize a lista para conferir o pareamento.")?;
+        .map_err(|_| crate::i18n::t("rs.reconnectWifi"))?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
         if current().is_some_and(|(s, _)| s == *ssid) { return Ok(()); }
         std::thread::sleep(Duration::from_millis(500));
     }
-    Err("O PC não voltou à rede original. Reconecte e atualize a lista para conferir o pareamento.".into())
+    Err(crate::i18n::t("rs.notBack"))
 }
 
 /// Quadro Tuya: 000055AA | seq | cmd | len | payload | crc32 | 0000AA55 (big-endian).
@@ -211,7 +211,7 @@ fn send_config(modern: bool, device_ssid: &str, home_ssid: &str, home_pass: &str
         }
         if let Some(route) = route { break route; }
         if start.elapsed() > Duration::from_secs(12) {
-            return Err("O PC não recebeu um IP na rede AP esperada da Tuya. Tente o modo AP novamente ou use o Smart Life.".into());
+            return Err(crate::i18n::t("rs.noApIp"));
         }
         std::thread::sleep(Duration::from_millis(500));
     };
@@ -219,7 +219,7 @@ fn send_config(modern: bool, device_ssid: &str, home_ssid: &str, home_pass: &str
         use std::io::Write;
         use std::process::Stdio;
         if !current().is_some_and(|(s, _)| s == device_ssid) {
-            return Err("O PC perdeu a conexão com o aparelho.".into());
+            return Err(crate::i18n::t("rs.lostDevice"));
         }
         let local = sock.local_addr().map_err(|e| e.to_string())?.ip();
         let python = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA indisponível")?)
@@ -232,18 +232,18 @@ fn send_config(modern: bool, device_ssid: &str, home_ssid: &str, home_pass: &str
         }
         let mut child = cmd.args(["-I", "-c", include_str!("tuya_ap.py"), &local.to_string(), &dst.to_string()])
             .stdin(Stdio::piped()).stderr(Stdio::null()).spawn()
-            .map_err(|_| "O modo experimental exige Python 3.14 com cryptography.")?;
+            .map_err(|_| crate::i18n::t("rs.needPython"))?;
         let data = serde_json::json!({"ssid":home_ssid,"passwd":home_pass,"token":token});
         let written = child.stdin.take().unwrap().write_all(data.to_string().as_bytes());
         let status = child.wait().map_err(|e| e.to_string())?;
-        written.map_err(|_| "Não foi possível iniciar o cliente AP.")?;
+        written.map_err(|_| crate::i18n::t("rs.apClientFail"))?;
         return match status.code() {
             Some(0) => Ok(()),
-            Some(11) => Err("O aparelho respondeu, mas não encontrou a rede escolhida. Verifique o sinal de 2,4 GHz.".into()),
-            Some(12) => Err("O aparelho rejeitou a solicitação AP.".into()),
+            Some(11) => Err(crate::i18n::t("rs.apNoNetwork")),
+            Some(12) => Err(crate::i18n::t("rs.apRejected")),
             Some(13) => Ok(()), // AP pode desligar antes da resposta. Confirmar na nuvem.
-            Some(10) => Err("Sem resposta TuyaOpen válida. Confira se o modelo suporta AP sem PIN.".into()),
-            _ => Err("Cliente AP indisponível. Confira Python 3.14, TLS-PSK e cryptography.".into()),
+            Some(10) => Err(crate::i18n::t("rs.apNoResponse")),
+            _ => Err(crate::i18n::t("rs.apUnavailable")),
         };
     }
     sock.set_broadcast(true).map_err(|e| e.to_string())?;
@@ -255,7 +255,7 @@ fn send_config(modern: bool, device_ssid: &str, home_ssid: &str, home_pass: &str
         }
         std::thread::sleep(Duration::from_millis(400));
     }
-    if !sent { return Err("Não foi possível enviar a configuração ao aparelho. Verifique a conexão com a rede dele.".into()); }
+    if !sent { return Err(crate::i18n::t("rs.sendFail")); }
     Ok(())
 }
 
@@ -263,20 +263,20 @@ fn send_config(modern: bool, device_ssid: &str, home_ssid: &str, home_pass: &str
 pub fn run(device_ssid: &str, home_ssid: &str, home_pass: &str, token: &str, modern: bool, progress: impl Fn(&str)) -> Result<(), String> {
     let original = current();
     if device_ssid == home_ssid || original.as_ref().is_some_and(|(s, _)| s == device_ssid) {
-        return Err("Conecte o PC à rede da casa e escolha uma rede diferente para o aparelho.".into());
+        return Err(crate::i18n::t("rs.sameNetwork"));
     }
     let networks = scan()?;
     if !networks.iter().any(|n| n.open && n.ssid == device_ssid) ||
        !networks.iter().any(|n| n.ssid == home_ssid) {
-        return Err("Uma das redes não está mais disponível. Atualize a lista e confira as duas redes.".into());
+        return Err(crate::i18n::t("rs.netGone"));
     }
     let temp = format!("WinSmartHome-{}", uuid::Uuid::new_v4());
-    progress("Entrando na rede do aparelho…");
+    progress(&crate::i18n::t("rs.joiningDevice"));
     let sent = connect_open(device_ssid, &temp).and_then(|_| {
-        progress(if modern { "Consultando as redes vistas pelo aparelho via TLS…" } else { "Enviando o Wi-Fi pelo modo antigo…" });
+        progress(&crate::i18n::t(if modern { "rs.tlsQuery" } else { "rs.udpSend" }));
         send_config(modern, device_ssid, home_ssid, home_pass, token)
     });
-    progress("Restaurando a conexão original do PC…");
+    progress(&crate::i18n::t("rs.restoring"));
     reconnect(original.as_ref(), &temp)?;
     sent
 }

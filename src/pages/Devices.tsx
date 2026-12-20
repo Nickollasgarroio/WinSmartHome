@@ -2,7 +2,8 @@ import { DeviceIcon } from "../components/DeviceIcon";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw, Search, WifiOff } from "lucide-react";
 import { AddDevice, type StartPair } from "../components/AddDevice";
-import { api, CATEGORY_LABELS, Device, isOn, switchCode } from "../lib/api";
+import { api, categoryLabel, Device, isOn, switchCode } from "../lib/api";
+import { t } from "../lib/i18n";
 
 type Props = { pairing: boolean; onPair: StartPair; devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void; openDevice: (d: Device) => void };
 
@@ -16,7 +17,7 @@ export function Devices({ pairing, onPair, devices, loading, error, reload, setD
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return devices
-      .filter((d) => !s || d.name.toLowerCase().includes(s) || (CATEGORY_LABELS[d.category] ?? "").toLowerCase().includes(s))
+      .filter((d) => !s || d.name.toLowerCase().includes(s) || (categoryLabel(d.category) ?? "").toLowerCase().includes(s))
       .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
   }, [devices, q]);
 
@@ -41,19 +42,19 @@ export function Devices({ pairing, onPair, devices, loading, error, reload, setD
       <div className="toolbar">
         <div className="search">
           <Search size={16} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar dispositivo" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("devices.search")} />
         </div>
-        <span className="count">{devices.length} dispositivos · {devices.filter((d) => d.online).length} online</span>
+        <span className="count">{t("devices.count", { n: devices.length, online: devices.filter((d) => d.online).length })}</span>
         <button className="btn ghost" onClick={reload} disabled={loading}>
-          <RefreshCw size={16} className={loading ? "spin" : ""} /> Atualizar
+          <RefreshCw size={16} className={loading ? "spin" : ""} /> {t("common.refresh")}
         </button>
         <button className="btn primary" disabled={pairing} onClick={() => setAdding(true)}>
-          <Plus size={16} /> Adicionar
+          <Plus size={16} /> {t("common.add")}
         </button>
       </div>
 
       {error && <div className="alert">{error}</div>}
-      {!error && !loading && !devices.length && <div className="empty">Nenhum dispositivo encontrado. Vincule sua conta Smart Life no projeto Tuya Cloud.</div>}
+      {!error && !loading && !devices.length && <div className="empty">{t("devices.empty")}</div>}
 
       <div className="grid">
         {list.map((d) => {
@@ -64,15 +65,15 @@ export function Devices({ pairing, onPair, devices, loading, error, reload, setD
               <div className="card-top">
                 <DeviceIcon device={d} />
                 {canToggle && (
-                  <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={(e) => { e.stopPropagation(); toggle(d); }} aria-label={on ? "Desligar" : "Ligar"}>
+                  <button className={`switch ${on ? "on" : ""}`} disabled={pending === d.id} onClick={(e) => { e.stopPropagation(); toggle(d); }} aria-label={on ? t("common.turnOff") : t("common.turnOn")}>
                     <i />
                   </button>
                 )}
               </div>
               <h3>{d.name}</h3>
               <p>
-                {d.online ? (CATEGORY_LABELS[d.category] ?? d.product_name ?? d.category) : <><WifiOff size={13} /> Offline</>}
-                {d.online && switchCode(d) && <span className="state"> · {on ? "Ligado" : "Desligado"}</span>}
+                {d.online ? (categoryLabel(d.category) ?? d.product_name ?? d.category) : <><WifiOff size={13} /> {t("common.offline")}</>}
+                {d.online && switchCode(d) && <span className="state"> · {on ? t("common.on") : t("common.off")}</span>}
               </p>
             </article>
           );

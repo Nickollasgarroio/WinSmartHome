@@ -3,12 +3,14 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Orb } from "./components/Orb";
 import { api, VoiceState } from "./lib/api";
+import { t, useLang } from "./lib/i18n";
 
 /** Card flutuante acima da taskbar, mostrado quando a janela principal está fechada/minimizada. */
 export function Overlay() {
+  useLang();
   const [state, setState] = useState<VoiceState>("idle");
   const [text, setText] = useState("");
-  const [status, setStatus] = useState("Ouvindo…");
+  const [status, setStatus] = useState(t("voice.listening"));
   const hideTimer = useRef<number | undefined>(undefined);
   const holdMs = useRef(1000);
 
@@ -27,9 +29,9 @@ export function Overlay() {
         setState(e.payload);
         if (e.payload === "listening") {
           window.clearTimeout(hideTimer.current);
-          setStatus("Ouvindo…");
+          setStatus(t("voice.listening"));
         } else if (e.payload === "transcribing") {
-          setStatus("Entendendo…");
+          setStatus(t("voice.understanding"));
         } else {
           scheduleHide(Math.max(holdMs.current, 1500));
         }
@@ -38,7 +40,7 @@ export function Overlay() {
       listen<string>("voice-command", (e) => {
         api.getConfig().then((c) => (holdMs.current = Math.round((c.card_hold_secs ?? 1) * 1000))).catch(() => {});
         setText(e.payload.charAt(0).toUpperCase() + e.payload.slice(1));
-        setStatus("Executando…");
+        setStatus(t("voice.running"));
       }),
       listen<string>("command-result", (e) => {
         setStatus(e.payload);

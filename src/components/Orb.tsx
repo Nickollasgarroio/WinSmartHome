@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { engineCharge } from "../lib/engines";
+import { getMode, onMode } from "../lib/mode";
 
 const SIZE = 440;
 
@@ -10,6 +12,8 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
   const activeRef = useRef(active);
   activeRef.current = active;
   const levelRef = useRef(0);
+  const economyRef = useRef(getMode() === "economy");
+  useEffect(() => onMode((m) => { economyRef.current = m === "economy"; }), []);
 
   useEffect(() => {
     const un = listen<number>("voice-level", (e) => { levelRef.current = e.payload; });
@@ -26,8 +30,18 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
     let amp = 0.4;
     let level = 0;
     let raf = 0;
+    let shown = 0; // carga exibida no anel (suavizada)
+    let lastFrame = 0;
 
     const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      // Janela oculta: não desenha. Modo econômico: ~30 fps.
+      if (document.hidden) return;
+      if (economyRef.current && t - lastFrame < 33) return;
+      lastFrame = t;
+      const { charge, loading } = engineCharge();
+      shown += (charge - shown) * (charge > shown ? 0.08 : 0.2);
+      const waves = Math.max(Math.min(1, shown * 4), activeRef.current ? 0.6 : 0);
       // sobe rápido com a voz, desce devagar
       const target = levelRef.current;
       level += (target - level) * (target > level ? 0.35 : 0.08);
@@ -37,7 +51,8 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
       ctx.clearRect(0, 0, SIZE, SIZE);
 
       const body = ctx.createRadialGradient(cx, cx * 0.75, r * 0.1, cx, cx, r);
-      body.addColorStop(0, "#0c1d55");
+      const eco = economyRef.current;
+      body.addColorStop(0, eco ? "#06352a" : "#2a0c55");
       body.addColorStop(1, "#04060f");
       ctx.beginPath();
       ctx.arc(cx, cx, r, 0, Math.PI * 2);
@@ -47,7 +62,8 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
       ctx.save();
       ctx.clip();
       ctx.globalCompositeOperation = "lighter";
-      const lines = 32;
+      ctx.globalAlpha = waves;
+      const lines = economyRef.current ? 16 : 32;
       for (let i = 0; i < lines; i++) {
         const p = i / lines;
         ctx.beginPath();
@@ -60,28 +76,39 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
           if (x === -r) ctx.moveTo(cx + x, cx + y);
           else ctx.lineTo(cx + x, cx + y);
         }
-        const hue = 188 + p * 92;
+        const hue = eco ? 135 + p * 40 : 255 + p * 50;
         ctx.strokeStyle = `hsla(${hue}, 95%, 62%, ${0.1 + 0.3 * (1 - Math.abs(p - 0.5) * 2)})`;
         ctx.lineWidth = 1.3;
         ctx.stroke();
       }
       ctx.restore();
+      ctx.globalAlpha = 1;
 
       const rim = ctx.createLinearGradient(0, 0, SIZE, SIZE);
-      rim.addColorStop(0, "#22d3ee");
-      rim.addColorStop(0.5, "#3b82f6");
-      rim.addColorStop(1, "#a855f7");
-      ctx.save();
-      ctx.shadowColor = "#3b82f6";
-      ctx.shadowBlur = 24 + 30 * level + 10 * amp;
-      ctx.strokeStyle = rim;
+      rim.addColorStop(0, eco ? "#34d399" : "#c084fc");
+      rim.addColorStop(0.5, eco ? "#10b981" : "#8b5cf6");
+      rim.addColorStop(1, eco ? "#a3e635" : "#e879f9");
+      // Trilho do anel (vazio = modelos desligados)
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(cx, cx, r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
+      // Anel de carga: enche ao acordar, esvazia até liberar os modelos
+      if (shown > 0.002) {
+        const pulse = loading ? 0.5 + 0.5 * Math.sin(t * 0.006) : 0;
+        ctx.save();
+        ctx.shadowColor = eco ? "#10b981" : "#8b5cf6";
+        ctx.shadowBlur = (24 + 30 * level + 10 * amp) * Math.min(1, shown * 2) + 14 * pulse;
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(cx, cx, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(shown, 1));
+        ctx.stroke();
+        ctx.restore();
+      }
 
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);

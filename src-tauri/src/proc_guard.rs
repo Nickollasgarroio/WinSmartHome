@@ -61,7 +61,7 @@ pub fn kill_stale(pid_file: &Path, image: &str) {
         .output();
     if out.map(|o| String::from_utf8_lossy(&o.stdout).contains(image)).unwrap_or(false) {
         let _ = hidden("taskkill").args(["/PID", &pid.to_string(), "/F"]).status();
-        crate::log::info("app", format!("Processo antigo {image} ({pid}) encerrado"));
+        crate::log::info("app", format!("Stale process {image} ({pid}) terminated"));
     }
 }
 

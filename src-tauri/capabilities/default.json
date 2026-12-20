@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "windows": ["main", "overlay"],
+  "windows": ["main", "overlay", "alert"],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",
