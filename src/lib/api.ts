@@ -19,6 +19,8 @@ export type AppConfig = {
   tts_enabled: boolean;
   tts_gender: string;
   tts_speed: number;
+  ai_provider: string;
+  ai_models: Record<string, string>;
   economy_mode: boolean;
   idle_minutes: number;
   auto_update: boolean;

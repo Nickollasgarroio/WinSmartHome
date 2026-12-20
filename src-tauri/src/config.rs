@@ -56,6 +56,10 @@ pub struct AppConfig {
     pub tts_gender: String,
     /// Velocidade da fala: 1.0 = normal
     pub tts_speed: f32,
+    /// IA: "ollama" (local, padrão) | "gemini" | "groq" | "openai" | "anthropic"
+    pub ai_provider: String,
+    /// Modelo escolhido por provedor de nuvem (o do Ollama fica na interface)
+    pub ai_models: std::collections::BTreeMap<String, String>,
     /// Modo econômico: modelos menores e liberação mais cedo (menos RAM e GPU)
     pub economy_mode: bool,
     /// Minutos sem uso até liberar Whisper e Ollama da memória
@@ -82,6 +86,8 @@ impl Default for AppConfig {
             tts_enabled: true,
             tts_gender: "female".into(),
             tts_speed: 1.0,
+            ai_provider: "ollama".into(),
+            ai_models: Default::default(),
             economy_mode: false,
             idle_minutes: 30,
             auto_update: true,

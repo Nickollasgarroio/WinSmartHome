@@ -4,6 +4,7 @@ import { Check, Cpu, Download, ExternalLink, Keyboard, Mic, Power, Settings2, Sq
 import { listen } from "@tauri-apps/api/event";
 import { ModeSwitch } from "../components/ModeSwitch";
 import { getMode } from "../lib/mode";
+import { AiProviders } from "../components/AiProviders";
 import { OllamaManager } from "../components/OllamaManager";
 import { UpdateSettings } from "../components/UpdateSettings";
 import { api, AppConfig, InstallProgress, regionLabel, REGIONS, VOICE_LANGUAGES, voiceLangLabel, VoiceStatus } from "../lib/api";
@@ -114,12 +115,12 @@ export function Settings({ onSaved, install, guided, complete }: { guided: boole
         ))}
       </div>
 
-      {tab === "ai" && <div className="panel">
+      {tab === "ai" && <AiProviders cfg={cfg} setCfg={setCfg} guided={guided} ollama={<>
         <h3>{t("set.ollamaTitle")}</h3>
         {guided && <p className="hint">{t("set.ollamaGuided")}</p>}
         <OllamaManager model={model} setModel={(m) => { setModel(m); localStorage.ollamaModel = m; if (m) invoke("ollama_warm", { model: m }).catch(() => {}); }} />
         <p>{t("set.ollamaInfo")}</p>
-      </div>}
+      </>} />}
       {tab === "speech" && (
           <div className="panel">
             <h3>{t("set.speechTitle")}</h3>

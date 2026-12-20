@@ -275,3 +275,24 @@ pub async fn model_loaded(model: &str) -> bool {
     let v: serde_json::Value = r.json().await.unwrap_or_default();
     v["models"].as_array().into_iter().flatten().any(|m| m["name"] == model || m["model"] == model)
 }
+
+/// Texto livre do modelo local (ex.: resumo de notícias).
+pub async fn complete(model: &str, system: &str, prompt: &str) -> Result<String, String> {
+    if model.is_empty() {
+        return Err(crate::i18n::t("rs.aiNoModel"));
+    }
+    ensure_running().await?;
+    let t0 = std::time::Instant::now();
+    crate::log::info("ollama", format!("Text request to {model} ({} chars)", prompt.chars().count()));
+    let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(180)).build().map_err(|e| e.to_string())?;
+    let res = client.post(format!("{URL}/api/generate"))
+        .json(&serde_json::json!({ "model": model, "system": system, "prompt": prompt, "stream": false, "keep_alive": format!("{}s", crate::engines::idle_secs("ollama")) }))
+        .send().await.map_err(|_| crate::i18n::t("rs.ollamaUnavailable"))?;
+    if !res.status().is_success() {
+        crate::log::error("ollama", format!("Text request failed ({})", res.status()));
+        return Err(crate::i18n::tf("rs.ollamaError", &[("status", &res.status())]));
+    }
+    let v: serde_json::Value = res.json().await.map_err(|_| crate::i18n::t("rs.ollamaInvalid"))?;
+    crate::log::info("ollama", format!("Text answer in {} ms", t0.elapsed().as_millis()));
+    v["response"].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).ok_or_else(|| crate::i18n::t("rs.ollamaEmpty"))
+}
