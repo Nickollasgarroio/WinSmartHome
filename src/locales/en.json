@@ -757,5 +757,13 @@
  "rs.weatherUnavailable": "Couldn't check the weather right now.",
  "routines.sayPh": "Text to speak aloud, e.g. good night, sleep well",
  "routines.step.say": "Speak",
- "routines.voiceMissing": "Spoken voice not downloaded. Download it in Settings."
+ "routines.voiceMissing": "Spoken voice not downloaded. Download it in Settings.",
+ "routines.locationConsent": "To calculate sunrise and sunset, the app can use your PC's location (Windows location service). It's only read when you click, rounded to about 1 km and kept on this PC.",
+ "routines.useMyLocation": "Use my PC's location",
+ "routines.locating": "Locating…",
+ "routines.enterManually": "Enter manually",
+ "routines.openLocationSettings": "Open location settings",
+ "routines.locationSet": "Location: {lat}, {lon}",
+ "rs.geoDenied": "Location access is off in Windows. Turn it on in Settings > Privacy > Location, or enter it manually.",
+ "rs.geoUnknown": "Windows couldn't find the location now. Try again or enter it manually."
 }

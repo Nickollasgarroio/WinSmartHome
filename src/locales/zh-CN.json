@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "暂时无法查询天气。",
  "routines.sayPh": "要朗读的文字，例如：晚安",
  "routines.step.say": "朗读",
- "routines.voiceMissing": "语音未下载，请在设置中下载。"
+ "routines.voiceMissing": "语音未下载，请在设置中下载。",
+ "routines.locationConsent": "为计算日出日落，应用可以使用电脑的位置（Windows 定位服务）。仅在你点击时读取，精确到约 1 公里，只保存在本机。",
+ "routines.useMyLocation": "使用电脑位置",
+ "routines.locating": "正在定位…",
+ "routines.enterManually": "手动输入",
+ "routines.openLocationSettings": "打开位置设置",
+ "routines.locationSet": "位置：{lat}, {lon}",
+ "rs.geoDenied": "Windows 中的定位已关闭。请在 设置 > 隐私 > 位置 中开启，或手动输入。",
+ "rs.geoUnknown": "Windows 暂时无法获取位置。请重试或手动输入。"
 }

@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "Non riesco a consultare il meteo ora.",
  "routines.sayPh": "Testo da dire ad alta voce, es. buonanotte",
  "routines.step.say": "Parla",
- "routines.voiceMissing": "Voce non scaricata. Scaricala nelle Impostazioni."
+ "routines.voiceMissing": "Voce non scaricata. Scaricala nelle Impostazioni.",
+ "routines.locationConsent": "Per calcolare alba e tramonto, l'app può usare la posizione del PC (servizio di localizzazione di Windows). Viene letta solo quando fai clic, arrotondata a circa 1 km, e resta su questo PC.",
+ "routines.useMyLocation": "Usa la posizione del PC",
+ "routines.locating": "Localizzazione…",
+ "routines.enterManually": "Inserisci a mano",
+ "routines.openLocationSettings": "Apri impostazioni posizione",
+ "routines.locationSet": "Posizione: {lat}, {lon}",
+ "rs.geoDenied": "La posizione è disattivata in Windows. Attivala in Impostazioni > Privacy > Posizione, o inseriscila a mano.",
+ "rs.geoUnknown": "Windows non è riuscito a trovare la posizione. Riprova o inseriscila a mano."
 }

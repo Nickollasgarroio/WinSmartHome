@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "Impossible de consulter la météo pour le moment.",
  "routines.sayPh": "Texte à dire à voix haute, ex. bonne nuit",
  "routines.step.say": "Parler",
- "routines.voiceMissing": "Voix non téléchargée. Téléchargez-la dans les paramètres."
+ "routines.voiceMissing": "Voix non téléchargée. Téléchargez-la dans les paramètres.",
+ "routines.locationConsent": "Pour calculer le lever et le coucher du soleil, l'app peut utiliser la position du PC (service de localisation de Windows). Elle n'est lue que lorsque vous cliquez, arrondie à environ 1 km, et reste sur ce PC.",
+ "routines.useMyLocation": "Utiliser la position du PC",
+ "routines.locating": "Localisation…",
+ "routines.enterManually": "Saisir à la main",
+ "routines.openLocationSettings": "Ouvrir les paramètres de localisation",
+ "routines.locationSet": "Position : {lat}, {lon}",
+ "rs.geoDenied": "La localisation est désactivée dans Windows. Activez-la dans Paramètres > Confidentialité > Localisation, ou saisissez-la à la main.",
+ "rs.geoUnknown": "Windows n'a pas pu trouver la position. Réessayez ou saisissez-la à la main."
 }

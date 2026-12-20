@@ -136,3 +136,47 @@ pub async fn pc_power(action: String) -> Result<(), String> {
     }
     res
 }
+
+/// Localização aproximada pelo serviço de localização do Windows (respeita a permissão
+/// de privacidade do sistema). Só é chamada quando o usuário clica para autorizar.
+/// Devolve (lat, lon) arredondados a 2 casas (~1 km), o bastante para nascer/pôr do sol.
+#[tauri::command]
+pub async fn geo_locate() -> Result<(f64, f64), String> {
+    log::info("pc", "Windows location requested by the user");
+    let script = r#"
+Add-Type -AssemblyName System.Device
+$w = New-Object System.Device.Location.GeoCoordinateWatcher
+$w.Start()
+$i = 0
+while (($w.Status -ne 'Ready') -and ($w.Permission -ne 'Denied') -and ($i -lt 150)) { Start-Sleep -Milliseconds 100; $i++ }
+if ($w.Permission -eq 'Denied') { 'DENIED' }
+elseif ($w.Position.Location.IsUnknown) { 'UNKNOWN' }
+else { $c = [Globalization.CultureInfo]::InvariantCulture; $w.Position.Location.Latitude.ToString($c) + ';' + $w.Position.Location.Longitude.ToString($c) }
+$w.Stop()
+"#;
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = crate::proc_guard::hidden("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+        cmd.output()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let res = match text.as_str() {
+        "DENIED" => Err(crate::i18n::t("rs.geoDenied")),
+        "UNKNOWN" | "" => Err(crate::i18n::t("rs.geoUnknown")),
+        t => {
+            let mut it = t.split(';').map(|x| x.trim().parse::<f64>());
+            match (it.next(), it.next()) {
+                (Some(Ok(lat)), Some(Ok(lon))) => Ok(((lat * 100.0).round() / 100.0, (lon * 100.0).round() / 100.0)),
+                _ => Err(crate::i18n::t("rs.geoUnknown")),
+            }
+        }
+    };
+    match &res {
+        Ok(_) => log::info("pc", "Windows location obtained"),
+        Err(e) => log::warn("pc", format!("Windows location failed: {e}")),
+    }
+    res
+}

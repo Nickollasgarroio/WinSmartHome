@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "Wetter konnte gerade nicht abgefragt werden.",
  "routines.sayPh": "Text zum Vorlesen, z. B. gute Nacht",
  "routines.step.say": "Sprechen",
- "routines.voiceMissing": "Stimme nicht heruntergeladen. Lade sie in den Einstellungen herunter."
+ "routines.voiceMissing": "Stimme nicht heruntergeladen. Lade sie in den Einstellungen herunter.",
+ "routines.locationConsent": "Für Sonnenauf- und -untergang kann die App den Standort des PCs nutzen (Windows-Standortdienst). Er wird nur beim Klick gelesen, auf etwa 1 km gerundet und bleibt auf diesem PC.",
+ "routines.useMyLocation": "Standort des PCs verwenden",
+ "routines.locating": "Standort wird ermittelt…",
+ "routines.enterManually": "Manuell eingeben",
+ "routines.openLocationSettings": "Standorteinstellungen öffnen",
+ "routines.locationSet": "Standort: {lat}, {lon}",
+ "rs.geoDenied": "Der Standortzugriff ist in Windows aus. Aktiviere ihn unter Einstellungen > Datenschutz > Standort oder gib ihn manuell ein.",
+ "rs.geoUnknown": "Windows konnte den Standort gerade nicht ermitteln. Versuche es erneut oder gib ihn manuell ein."
 }

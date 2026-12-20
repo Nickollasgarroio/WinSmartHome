@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, MapPin, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, LocateFixed, MapPin, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { Device } from "../lib/api";
+import { pcOpen } from "../lib/pc";
 import { t } from "../lib/i18n";
 import { log } from "../lib/logger";
 import {
@@ -237,6 +239,26 @@ export function Routines({ devices }: { devices: Device[] }) {
     const res = await runRoutine(r, "manual");
     setMsg(res.ok ? t("routines.ran", { name: r.name }) : t("routines.ranErrors", { name: r.name, error: res.errors[0] ?? "" }));
   };
+  const [manual, setManual] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+  // O clique no botão é o consentimento; o Windows ainda aplica a própria permissão de localização
+  const locate = async () => {
+    setLocating(true);
+    setLocError(null);
+    try {
+      const [la, lo] = await invoke<[number, number]>("geo_locate");
+      const v = { lat: la, lon: lo };
+      saveLocation(v);
+      setLoc(v);
+      setLat(String(la));
+      setLon(String(lo));
+    } catch (e) {
+      setLocError(String(e));
+    } finally {
+      setLocating(false);
+    }
+  };
   const storeLoc = () => {
     const la = parseFloat(lat.replace(",", "."));
     const lo = parseFloat(lon.replace(",", "."));
@@ -276,13 +298,25 @@ export function Routines({ devices }: { devices: Device[] }) {
 
       <div className="routine-location">
         <h4><MapPin size={15} /> {t("routines.location")}</h4>
-        <p className="hint">{t("routines.locationHint")}</p>
+        <p className="hint">{t("routines.locationConsent")}</p>
         <div className="routine-inline">
-          <input className="input small" placeholder={t("routines.lat")} value={lat} onChange={(e) => setLat(e.target.value)} aria-label={t("routines.lat")} />
-          <input className="input small" placeholder={t("routines.lon")} value={lon} onChange={(e) => setLon(e.target.value)} aria-label={t("routines.lon")} />
-          <button className="btn ghost" onClick={storeLoc}>{t("routines.save")}</button>
+          <button className="btn" disabled={locating} onClick={locate}><LocateFixed size={15} /> {locating ? t("routines.locating") : t("routines.useMyLocation")}</button>
+          <button className="btn ghost" onClick={() => setManual(!manual)}>{t("routines.enterManually")}</button>
         </div>
-        {sun && <small>{t("routines.todaySun", { sunrise: fmt(sun.sunrise), sunset: fmt(sun.sunset) })}</small>}
+        {locError && (
+          <div className="routine-inline">
+            <span className="alert" role="alert">{locError}</span>
+            <button className="btn ghost" onClick={() => pcOpen("ms-settings:privacy-location").catch(() => {})}>{t("routines.openLocationSettings")}</button>
+          </div>
+        )}
+        {manual && (
+          <div className="routine-inline">
+            <input className="input small" placeholder={t("routines.lat")} value={lat} onChange={(e) => setLat(e.target.value)} aria-label={t("routines.lat")} />
+            <input className="input small" placeholder={t("routines.lon")} value={lon} onChange={(e) => setLon(e.target.value)} aria-label={t("routines.lon")} />
+            <button className="btn ghost" onClick={storeLoc}>{t("routines.save")}</button>
+          </div>
+        )}
+        {loc && sun && <small>{t("routines.locationSet", { lat: loc.lat, lon: loc.lon })} · {t("routines.todaySun", { sunrise: fmt(sun.sunrise), sunset: fmt(sun.sunset) })}</small>}
       </div>
 
       {editing && <Editor initial={editing} devices={devices} onSave={save} onCancel={() => setEditing(null)} />}

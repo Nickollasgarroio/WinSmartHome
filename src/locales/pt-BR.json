@@ -757,5 +757,13 @@
  "rs.weatherUnavailable": "Não consegui consultar o clima agora.",
  "routines.sayPh": "Texto para falar em voz alta, ex.: boa noite, durma bem",
  "routines.step.say": "Falar",
- "routines.voiceMissing": "Voz falada não baixada. Baixe nas Configurações."
+ "routines.voiceMissing": "Voz falada não baixada. Baixe nas Configurações.",
+ "routines.locationConsent": "Para calcular o nascer e o pôr do sol, o app pode usar a localização do PC (serviço de localização do Windows). Ela só é lida quando você clica, arredondada para cerca de 1 km e fica só neste PC.",
+ "routines.useMyLocation": "Usar a localização do PC",
+ "routines.locating": "Localizando…",
+ "routines.enterManually": "Digitar manualmente",
+ "routines.openLocationSettings": "Abrir permissões de localização",
+ "routines.locationSet": "Localização: {lat}, {lon}",
+ "rs.geoDenied": "A localização está desativada no Windows. Ative em Configurações > Privacidade > Localização, ou digite manualmente.",
+ "rs.geoUnknown": "O Windows não conseguiu achar a localização agora. Tente de novo ou digite manualmente."
 }

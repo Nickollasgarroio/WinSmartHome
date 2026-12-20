@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "今は天気を確認できません。",
  "routines.sayPh": "読み上げる文、例：おやすみなさい",
  "routines.step.say": "話す",
- "routines.voiceMissing": "音声がダウンロードされていません。設定でダウンロードしてください。"
+ "routines.voiceMissing": "音声がダウンロードされていません。設定でダウンロードしてください。",
+ "routines.locationConsent": "日の出と日の入りを計算するため、PC の位置情報（Windows の位置情報サービス）を使えます。クリックしたときだけ読み取り、約 1 km に丸めて、この PC にのみ保存します。",
+ "routines.useMyLocation": "PC の位置情報を使う",
+ "routines.locating": "位置を取得中…",
+ "routines.enterManually": "手動で入力",
+ "routines.openLocationSettings": "位置情報の設定を開く",
+ "routines.locationSet": "位置：{lat}, {lon}",
+ "rs.geoDenied": "Windows の位置情報がオフです。設定 > プライバシー > 位置情報 でオンにするか、手動で入力してください。",
+ "rs.geoUnknown": "Windows が位置情報を取得できませんでした。もう一度試すか、手動で入力してください。"
 }

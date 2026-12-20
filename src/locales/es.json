@@ -752,5 +752,13 @@
  "rs.weatherUnavailable": "No pude consultar el clima ahora.",
  "routines.sayPh": "Texto para decir en voz alta, p. ej. buenas noches",
  "routines.step.say": "Hablar",
- "routines.voiceMissing": "Voz no descargada. Descárgala en Ajustes."
+ "routines.voiceMissing": "Voz no descargada. Descárgala en Ajustes.",
+ "routines.locationConsent": "Para calcular el amanecer y el atardecer, la app puede usar la ubicación del PC (servicio de ubicación de Windows). Solo se lee al hacer clic, redondeada a cerca de 1 km, y queda en este PC.",
+ "routines.useMyLocation": "Usar la ubicación del PC",
+ "routines.locating": "Localizando…",
+ "routines.enterManually": "Escribir a mano",
+ "routines.openLocationSettings": "Abrir ajustes de ubicación",
+ "routines.locationSet": "Ubicación: {lat}, {lon}",
+ "rs.geoDenied": "La ubicación está desactivada en Windows. Actívala en Configuración > Privacidad > Ubicación, o escríbela a mano.",
+ "rs.geoUnknown": "Windows no pudo obtener la ubicación ahora. Inténtalo de nuevo o escríbela a mano."
 }
