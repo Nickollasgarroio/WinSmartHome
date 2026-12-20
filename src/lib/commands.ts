@@ -242,8 +242,10 @@ function smallTalk(q: string, now: Date) {
   const s = q.replace(/[,!.?]/g, " ").replace(/\s+/g, " ").trim();
   if (/^(oi|ola|opa|e ai|eai|hey|alo)( tudo (bem|bom|certo))?$/.test(s) ||
       /^(bom dia|boa tarde|boa noite)$/.test(s)) {
+    // Responde com a saudação que o usuário disse; sem saudação ("oi"), pela hora (madrugada é noite)
     const h = now.getHours();
-    const period = t(h < 12 ? "cmd.goodMorning" : h < 18 ? "cmd.goodAfternoon" : "cmd.goodEvening");
+    const said = /^bom dia/.test(s) ? "cmd.goodMorning" : /^boa tarde/.test(s) ? "cmd.goodAfternoon" : /^boa noite/.test(s) ? "cmd.goodEvening" : null;
+    const period = t(said ?? (h >= 5 && h < 12 ? "cmd.goodMorning" : h >= 12 && h < 18 ? "cmd.goodAfternoon" : "cmd.goodEvening"));
     return t(/tudo/.test(s) ? "cmd.greetAllGood" : "cmd.greet", { period });
   }
   if (/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa])( (mesmo|demais))?$/.test(s)) return t("cmd.welcome");
