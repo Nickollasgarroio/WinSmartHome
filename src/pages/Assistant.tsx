@@ -107,12 +107,7 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
     setStatus(t("asst.processing"));
     warmSpeech();
     try {
-      const clock = clockAnswer(cmd);
-      if (clock) return done(clock);
-      const scheduled = await handleSchedule(cmd);
-      if (scheduled) return done(scheduled);
-      const listed = handleLists(cmd);
-      if (listed) return done(listed);
+      // Frases de rotinas têm prioridade sobre conversa, horário e comandos
       const routine = matchPhrase(cmd);
       if (routine) {
         setStatus(t("routines.running", { name: routine.name }));
@@ -120,6 +115,12 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
         onChanged();
         return done(r.ok ? t("routines.ran", { name: routine.name }) : t("routines.ranErrors", { name: routine.name, error: r.errors[0] ?? "" }));
       }
+      const clock = clockAnswer(cmd);
+      if (clock) return done(clock);
+      const scheduled = await handleSchedule(cmd);
+      if (scheduled) return done(scheduled);
+      const listed = handleLists(cmd);
+      if (listed) return done(listed);
       const info = await infoAnswer(cmd);
       if (info) return done(info);
       const ai = await aiSelection();
