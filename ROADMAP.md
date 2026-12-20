@@ -9,8 +9,8 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Cenas/efeitos suportados pela lâmpada ("modo festa", "modo leitura")
 - [x] Cenas de fitas dreamcolor (dreamlight_scene_mode) com catálogo próprio e cópia da cena atual
 - [x] Cenas da fita por voz ("modo aurora na fita"), incluindo cenas salvas
-- [ ] Editor de padrões próprios para fitas (cores, quantidade, modo, velocidade, brilho, segmentos e direção), além do que o Smart Life oferece
-- [ ] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
+- [x] Editor de padrões próprios para fitas (cores, quantidade, modo, velocidade, brilho, segmentos e direção), além do que o Smart Life oferece (falta testar na fita os modos além do fluxo e os bits de segmento e direção)
+- [x] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
 - [x] Painel de detalhes do dispositivo com todos os controles
 - [x] Grupos/cômodos (aba Casa), "apaga a sala"
 - [x] Consultar estado ("a luz da sala está ligada?")

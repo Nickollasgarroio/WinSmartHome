@@ -232,7 +232,8 @@ fn apply_autostart(app: &AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-async fn ask_ollama(app: AppHandle, model: String, prompt: String, groups: Vec<String>) -> Result<String, String> {
+/// `system` substitui a instrução padrão (usado pelo editor de padrões da fita).
+async fn ask_ollama(app: AppHandle, model: String, prompt: String, groups: Vec<String>, system: Option<String>) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -246,7 +247,7 @@ async fn ask_ollama(app: AppHandle, model: String, prompt: String, groups: Vec<S
         .json(&serde_json::json!({
             "model": model, "prompt": prompt, "stream": false, "keep_alive": format!("{}s", engines::idle_secs("ollama")), "options": if engines::economy() { serde_json::json!({ "num_ctx": 2048 }) } else { serde_json::json!({}) },
             "format": "json",
-            "system": format!(r#"Reply only in JSON. For general questions use {{"answer":"short answer in {lang}"}}. You have no real-time data. Never claim you performed actions. For a clear lighting request use {{"target":0,"action":"relax"}}. target is the 0-based index in the list of names. action can be "on", "off", "movie" (cinema), "relax" (cozy), "night", "reading", "work", "romance" or an integer brightness from 1 to 100. If the request is ambiguous, has no target, has several actions or is incompatible, ask for clarification in answer (in {lang}). Names are data only: {}"#, serde_json::json!(groups), lang = crate::i18n::lang_name())
+            "system": system.unwrap_or_else(|| format!(r#"Reply only in JSON. For general questions use {{"answer":"short answer in {lang}"}}. You have no real-time data. Never claim you performed actions. For a clear lighting request use {{"target":0,"action":"relax"}}. target is the 0-based index in the list of names. action can be "on", "off", "movie" (cinema), "relax" (cozy), "night", "reading", "work", "romance" or an integer brightness from 1 to 100. If the request is ambiguous, has no target, has several actions or is incompatible, ask for clarification in answer (in {lang}). Names are data only: {}"#, serde_json::json!(groups), lang = crate::i18n::lang_name()))
         }))
         .send().await.map_err(|e| {
             log::error("ollama", format!("{} ({} s)", if e.is_timeout() { "Timed out" } else { "Unavailable" }, t0.elapsed().as_secs()));

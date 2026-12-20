@@ -86,5 +86,55 @@ export function sceneFromRaw(raw: string, name: string): DreamScene | null {
   return d ? { ...d, id: `custom-${Date.now()}`, name, raw, custom: true } : null;
 }
 
+/**
+ * Modos de transição. Só o 10 (fluxo) foi confirmado no aparelho; os demais seguem a tabela
+ * do protocolo Tuya para fitas "symphony" e precisam de teste físico.
+ */
+export const DREAM_MODES = [
+  { id: 0, key: "static" },
+  { id: 1, key: "jump" },
+  { id: 2, key: "breath" },
+  { id: 3, key: "blink" },
+  { id: 10, key: "flow" },
+  { id: 11, key: "rainbow" },
+] as const;
+
+/** Byte de opções A: bit 7 segmentado, bit 6 repetição, bit 5 direção (inferido do valor 0xe0 do Smart Life). */
+const SEGMENTED = 0x80, LOOP = 0x40, FORWARD = 0x20;
+export const isSegmented = (sc: DreamScene) => ((sc.flags ?? 0xe0) & SEGMENTED) !== 0;
+export const isReverse = (sc: DreamScene) => ((sc.flags ?? 0xe0) & FORWARD) === 0;
+export const makeFlags = (segmented: boolean, reverse: boolean) => (segmented ? SEGMENTED : 0) | LOOP | (reverse ? 0 : FORWARD);
+
+/** Nova cena editável (sem raw, para ser codificada a partir dos campos). */
+export function blankScene(name: string): DreamScene {
+  return { id: `custom-${Date.now()}`, name, mode: 10, speed: 60, bright: 100, flags: 0xe0, colors: [{ h: 0, s: 100 }, { h: 120, s: 100 }, { h: 240, s: 100 }], custom: true };
+}
+
+/** Instrução de sistema para a IA montar um padrão; a resposta passa por parseAiScene. */
+export function aiScenePrompt(lang: string): string {
+  return `You design animated patterns for an addressable RGB LED strip. Reply only in JSON: {"name":"short name in ${lang}","mode":"static|jump|breath|blink|flow|rainbow","speed":0-100,"bright":1-100,"segmented":true|false,"reverse":true|false,"colors":[{"h":0-360,"s":0-100}]}. Use 1 to 8 colors that match the request (h is the hue in degrees, s is the saturation; s below 30 looks whitish). flow moves the colors along the strip, jump switches between them, breath fades in and out, blink flashes, static holds them, rainbow cycles all hues. If the request is not about light colors or patterns, reply {"error":"short explanation in ${lang}"}.`;
+}
+
+/** Valida e normaliza a resposta da IA; lança erro com a explicação dela quando não houver padrão. */
+export function parseAiScene(text: string, fallbackName: string): DreamScene {
+  const v = JSON.parse(text);
+  if (typeof v.error === "string" && !Array.isArray(v.colors)) throw new Error(v.error);
+  const colors: DreamColor[] = (Array.isArray(v.colors) ? v.colors : [])
+    .map((c: { h?: unknown; s?: unknown }) => ({ h: clamp(Number(c?.h) || 0, 0, 360), s: clamp(c?.s == null ? 100 : Number(c.s) || 0, 0, 100) }))
+    .slice(0, 8);
+  if (!colors.length) throw new Error("no colors");
+  const mode = DREAM_MODES.find((m) => m.key === v.mode)?.id ?? 10;
+  return {
+    id: `custom-${Date.now()}`,
+    name: typeof v.name === "string" && v.name.trim() ? v.name.trim().slice(0, 40) : fallbackName,
+    mode,
+    speed: clamp(Number(v.speed) || 50, 1, 100),
+    bright: clamp(Number(v.bright) || 100, 1, 100),
+    flags: makeFlags(v.segmented !== false, v.reverse === true),
+    colors,
+    custom: true,
+  };
+}
+
 /** Cor CSS de uma cor de cena, para os pontos de pré-visualização. */
 export const dotColor = (c: DreamColor) => `hsl(${c.h} ${c.s}% ${70 - c.s * 0.2}%)`;

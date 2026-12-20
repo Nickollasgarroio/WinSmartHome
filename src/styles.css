@@ -459,3 +459,19 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
 .device-extras .extra-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
 .device-extras .extra-row .slider { flex: 1; max-width: 60%; }
 .device-extras input[role="switch"] { width: 18px; height: 18px; accent-color: var(--cyan); }
+
+/* Editor de padrões da fita dreamcolor */
+.dream-edit { right: 30px; }
+.dream-editor { display: grid; gap: 10px; padding: 12px; border: 1px solid #28374c; border-radius: 12px; background: #0d1522; }
+.dream-editor-head { display: flex; justify-content: space-between; align-items: center; position: relative; }
+.dream-editor-head .dream-del { position: static; }
+.dream-ai { display: flex; gap: 8px; }
+.dream-ai input, .dream-name { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid #28374c; background: #111a29; color: var(--text); }
+.dream-card.static { cursor: default; }
+.dream-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.dream-field b { color: var(--text); font-weight: 500; }
+.dream-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.dream-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; display: grid; place-items: center; color: var(--muted); }
+.dream-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,.35); }
+.dream-swatch.add { border: 1px dashed #3a4b63; }
+.dream-swatch.add:hover { color: var(--cyan); border-color: var(--cyan); }

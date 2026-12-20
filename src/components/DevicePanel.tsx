@@ -1,10 +1,11 @@
 import { DeviceIcon } from "./DeviceIcon";
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus, Loader2, Pause, Power, Save, Snowflake, Sparkles, Sun, Trash2, X } from "lucide-react";
+import { Minus, Plus, Loader2, Pause, Pencil, Power, Save, Snowflake, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
 import { api, categoryLabel, Device, modeLabel } from "../lib/api";
 import { buildCommands, Caps, capsFor, EFFECTS, featureLabel, Intent, refreshDevice, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 import { DreamPreview } from "./DreamPreview";
+import { DreamEditor } from "./DreamEditor";
 import { DREAM_PRESETS, DreamScene, encodeScene, loadCustomScenes, saveCustomScenes, sceneFromRaw } from "../lib/dreamlight";
 import { t } from "../lib/i18n";
 
@@ -26,6 +27,7 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
   const [sceneName, setSceneName] = useState("");
   const [tab, setTab] = useState<"light" | "scenes">("light");
   const [sceneMsg, setSceneMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState<DreamScene | "new" | null>(null);
 
   function storeScenes(list: DreamScene[]) {
     setCustomScenes(list);
@@ -209,11 +211,30 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
                     <DreamPreview scene={sc} />
                   </button>
                   {sc.custom && (
-                    <button className="dream-del" aria-label={t("panel.deleteScene", { name: sc.name })} onClick={() => storeScenes(customScenes.filter((x) => x.id !== sc.id))}><X size={13} /></button>
+                    <>
+                      <button className="dream-del" aria-label={t("panel.deleteScene", { name: sc.name })} onClick={() => storeScenes(customScenes.filter((x) => x.id !== sc.id))}><X size={13} /></button>
+                      <button className="dream-del dream-edit" aria-label={t("dreamEd.edit", { name: sc.name })} onClick={() => setEditing(sc)}><Pencil size={12} /></button>
+                    </>
                   )}
                 </div>
               ))}
             </div>
+            {editing ? (
+              <DreamEditor
+                initial={editing === "new" ? undefined : editing}
+                onTry={(sc) => send(buildCommands(d, caps, { dreamScene: sc }))}
+                onSave={(sc) => {
+                  const exists = customScenes.some((x) => x.id === sc.id);
+                  storeScenes(exists ? customScenes.map((x) => (x.id === sc.id ? sc : x)) : [...customScenes, sc]);
+                  log("info", "dream", `Pattern ${exists ? "updated" : "saved"}: mode ${sc.mode}, ${sc.colors.length} colors`);
+                  setSceneMsg(t("panel.sceneSaved", { name: sc.name }));
+                  setEditing(null);
+                }}
+                onClose={() => setEditing(null)}
+              />
+            ) : (
+              <button className="chip fx" onClick={() => setEditing("new")}><Wand2 size={14} /> {t("dreamEd.new")}</button>
+            )}
             <div className="dream-save">
               <input value={sceneName} placeholder={t("panel.sceneName")} onChange={(e) => setSceneName(e.target.value)} />
               <button className="chip fx" onClick={saveCurrentScene}><Save size={14} /> {t("panel.saveScene")}</button>
