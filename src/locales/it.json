@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "Non riesco a recuperare le notizie ora.",
  "rs.weatherCityNotFound": "Città {city} non trovata.",
  "rs.weatherNoLocation": "Posizione non rilevata. Inserisci la città nelle impostazioni.",
- "rs.weatherUnavailable": "Non riesco a consultare il meteo ora."
+ "rs.weatherUnavailable": "Non riesco a consultare il meteo ora.",
+ "routines.sayPh": "Testo da dire ad alta voce, es. buonanotte",
+ "routines.step.say": "Parla",
+ "routines.voiceMissing": "Voce non scaricata. Scaricala nelle Impostazioni."
 }

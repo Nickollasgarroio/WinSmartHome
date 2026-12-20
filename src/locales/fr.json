@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "Impossible de récupérer les actualités pour le moment.",
  "rs.weatherCityNotFound": "Ville {city} introuvable.",
  "rs.weatherNoLocation": "Position introuvable. Indiquez la ville dans les paramètres.",
- "rs.weatherUnavailable": "Impossible de consulter la météo pour le moment."
+ "rs.weatherUnavailable": "Impossible de consulter la météo pour le moment.",
+ "routines.sayPh": "Texte à dire à voix haute, ex. bonne nuit",
+ "routines.step.say": "Parler",
+ "routines.voiceMissing": "Voix non téléchargée. Téléchargez-la dans les paramètres."
 }

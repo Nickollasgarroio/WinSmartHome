@@ -754,5 +754,8 @@
  "rs.newsUnavailable": "Não consegui buscar as notícias agora.",
  "rs.weatherCityNotFound": "Não encontrei a cidade {city}.",
  "rs.weatherNoLocation": "Não consegui descobrir sua localização. Informe a cidade nas configurações.",
- "rs.weatherUnavailable": "Não consegui consultar o clima agora."
+ "rs.weatherUnavailable": "Não consegui consultar o clima agora.",
+ "routines.sayPh": "Texto para falar em voz alta, ex.: boa noite, durma bem",
+ "routines.step.say": "Falar",
+ "routines.voiceMissing": "Voz falada não baixada. Baixe nas Configurações."
 }

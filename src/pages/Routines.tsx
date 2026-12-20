@@ -24,7 +24,7 @@ function newStep(type: Step["type"]): Step {
   if (type === "wait") return { type, seconds: 60 };
   if (type === "scene") return { type, home: "", scene: "", name: "" };
   if (type === "pc") return { type, action: "play_pause" };
-  return { type, text: "" };
+  return { type, text: "" } as Step;
 }
 
 function Days({ days, onChange }: { days: number[]; onChange: (d: number[]) => void }) {
@@ -133,6 +133,8 @@ function StepEditor({ s, devices, scenes, onChange }: { s: Step; devices: Device
       );
     case "notify":
       return <input className="input" placeholder={t("routines.notifyPh")} value={s.text} onChange={(e) => onChange({ ...s, text: e.target.value })} />;
+    case "say":
+      return <input className="input" placeholder={t("routines.sayPh")} value={s.text} onChange={(e) => onChange({ ...s, text: e.target.value })} />;
   }
 }
 
@@ -193,7 +195,7 @@ function Editor({ initial, devices, onSave, onCancel }: { initial: Routine; devi
           </div>
         ))}
         <div className="routine-chips">
-          {(["device", "command", "wait", "scene", "pc", "notify"] as const).map((k) => (
+          {(["device", "command", "wait", "scene", "pc", "say", "notify"] as const).map((k) => (
             <button key={k} className="chip" onClick={() => setR({ ...r, steps: [...r.steps, newStep(k)] })}><Plus size={13} /> {t(`routines.step.${k}`)}</button>
           ))}
         </div>

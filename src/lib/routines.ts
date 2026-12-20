@@ -9,6 +9,7 @@ import { executeIntent, Intent } from "./devices";
 import { parseCommand, norm } from "./commands";
 import { log } from "./logger";
 import { t } from "./i18n";
+import { speak, ttsStatus, voiceOf } from "./speech";
 import { pcMedia, pcOpen, pcPower, MediaAction } from "./pc";
 
 export type Trigger =
@@ -24,7 +25,8 @@ export type Step =
   | { type: "wait"; seconds: number }
   | { type: "scene"; home: string; scene: string; name: string }
   | { type: "pc"; action: PcStepAction; value?: number; app?: string }
-  | { type: "notify"; text: string };
+  | { type: "notify"; text: string }
+  | { type: "say"; text: string };
 
 export type Routine = { id: string; name: string; enabled: boolean; triggers: Trigger[]; steps: Step[]; lastRun?: number };
 export type Location = { lat: number; lon: number };
@@ -132,6 +134,16 @@ async function runStep(s: Step, devices: () => Promise<Device[]>): Promise<void>
     case "notify":
       await invoke("schedule_notify", { title: t("routines.title"), body: s.text });
       return;
+    case "say": {
+      // Falar é pedido explícito da rotina: fala mesmo com as respostas faladas desligadas
+      const voice = voiceOf(await api.getConfig());
+      const st = await ttsStatus(voice.lang, voice.gender);
+      if (!(st.engine && st.voice)) throw new Error(t("routines.voiceMissing"));
+      await speak(s.text, voice);
+      // Espera a fala terminar antes do próximo passo (~14 caracteres por segundo)
+      await sleep(Math.min(30000, 600 + (s.text.length / 14) * 1000 / voice.speed));
+      return;
+    }
   }
 }
 

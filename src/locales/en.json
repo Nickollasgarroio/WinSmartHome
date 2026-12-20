@@ -754,5 +754,8 @@
  "rs.newsUnavailable": "Couldn't fetch the news right now.",
  "rs.weatherCityNotFound": "Couldn't find the city {city}.",
  "rs.weatherNoLocation": "Couldn't detect your location. Enter the city in settings.",
- "rs.weatherUnavailable": "Couldn't check the weather right now."
+ "rs.weatherUnavailable": "Couldn't check the weather right now.",
+ "routines.sayPh": "Text to speak aloud, e.g. good night, sleep well",
+ "routines.step.say": "Speak",
+ "routines.voiceMissing": "Spoken voice not downloaded. Download it in Settings."
 }

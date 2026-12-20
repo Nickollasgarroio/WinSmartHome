@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "Не удалось получить новости.",
  "rs.weatherCityNotFound": "Город {city} не найден.",
  "rs.weatherNoLocation": "Не удалось определить местоположение. Укажите город в настройках.",
- "rs.weatherUnavailable": "Не удалось узнать погоду."
+ "rs.weatherUnavailable": "Не удалось узнать погоду.",
+ "routines.sayPh": "Текст для озвучивания, например «спокойной ночи»",
+ "routines.step.say": "Сказать",
+ "routines.voiceMissing": "Голос не загружен. Загрузите его в настройках."
 }

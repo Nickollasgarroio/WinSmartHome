@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "暂时无法获取新闻。",
  "rs.weatherCityNotFound": "找不到城市 {city}。",
  "rs.weatherNoLocation": "无法确定您的位置。请在设置中填写城市。",
- "rs.weatherUnavailable": "暂时无法查询天气。"
+ "rs.weatherUnavailable": "暂时无法查询天气。",
+ "routines.sayPh": "要朗读的文字，例如：晚安",
+ "routines.step.say": "朗读",
+ "routines.voiceMissing": "语音未下载，请在设置中下载。"
 }

@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "Nachrichten konnten gerade nicht geladen werden.",
  "rs.weatherCityNotFound": "Stadt {city} nicht gefunden.",
  "rs.weatherNoLocation": "Standort nicht ermittelbar. Geben Sie die Stadt in den Einstellungen ein.",
- "rs.weatherUnavailable": "Wetter konnte gerade nicht abgefragt werden."
+ "rs.weatherUnavailable": "Wetter konnte gerade nicht abgefragt werden.",
+ "routines.sayPh": "Text zum Vorlesen, z. B. gute Nacht",
+ "routines.step.say": "Sprechen",
+ "routines.voiceMissing": "Stimme nicht heruntergeladen. Lade sie in den Einstellungen herunter."
 }

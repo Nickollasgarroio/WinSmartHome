@@ -82,7 +82,7 @@ export async function speak(text: string, voice: Voice) {
   }
 }
 
-const voiceOf = (cfg: { language: string; tts_gender: string; tts_speed: number }): Voice =>
+export const voiceOf = (cfg: { language: string; tts_gender: string; tts_speed: number }): Voice =>
   ({ lang: speechLang(cfg.language), gender: cfg.tts_gender || "female", speed: cfg.tts_speed || 1 });
 
 /** Abre o Piper com a voz carregada antes da resposta (economiza ~1 s na primeira fala). */

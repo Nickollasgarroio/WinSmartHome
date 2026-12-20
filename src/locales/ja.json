@@ -749,5 +749,8 @@
  "rs.newsUnavailable": "今はニュースを取得できません。",
  "rs.weatherCityNotFound": "都市 {city} が見つかりません。",
  "rs.weatherNoLocation": "位置を特定できません。設定で都市を入力してください。",
- "rs.weatherUnavailable": "今は天気を確認できません。"
+ "rs.weatherUnavailable": "今は天気を確認できません。",
+ "routines.sayPh": "読み上げる文、例：おやすみなさい",
+ "routines.step.say": "話す",
+ "routines.voiceMissing": "音声がダウンロードされていません。設定でダウンロードしてください。"
 }
