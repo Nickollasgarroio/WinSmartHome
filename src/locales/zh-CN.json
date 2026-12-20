@@ -722,7 +722,7 @@
  "info.testWeather": "测试天气",
  "info.cityHint": "留空则使用网络连接的大致位置。数据来自 Open-Meteo，无需密钥。",
  "info.feeds": "新闻源（RSS）",
- "info.feedsHint": "每行一个地址。留空则使用应用语言的 Google 新闻。配置 AI 后会总结标题。",
+ "info.feedsHint": "每行一个地址。留空则使用应用语言的 Google 新闻。",
  "news.top": "头条新闻：{list}。",
  "wx.now": "{place}：{desc}，{temp}°C（体感 {feels}°C）。今天最高 {max}°，最低 {min}°，降雨概率 {rain}%。",
  "wx.tomorrow": "明天{place}：{desc}，最高 {max}°，最低 {min}°，降雨概率 {rain}%。",

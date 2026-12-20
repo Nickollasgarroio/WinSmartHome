@@ -722,7 +722,7 @@
  "info.testWeather": "Wetter testen",
  "info.cityHint": "Leer nutzt den ungefähren Standort Ihrer Verbindung. Daten von Open-Meteo, ohne Schlüssel.",
  "info.feeds": "Nachrichten-Feeds (RSS)",
- "info.feedsHint": "Eine Adresse pro Zeile. Leer nutzt Google News in der App-Sprache. Mit eingerichteter KI werden Schlagzeilen zusammengefasst.",
+ "info.feedsHint": "Eine Adresse pro Zeile. Leer nutzt Google News in der App-Sprache.",
  "news.top": "Top-Nachrichten: {list}.",
  "wx.now": "In {place}: {desc}, {temp}°C (gefühlt {feels}°C). Heute Höchstwert {max}°, Tiefstwert {min}°, Regenwahrscheinlichkeit {rain}%.",
  "wx.tomorrow": "Morgen in {place}: {desc}, Höchstwert {max}°, Tiefstwert {min}°, Regenwahrscheinlichkeit {rain}%.",

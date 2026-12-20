@@ -722,7 +722,7 @@
  "info.testWeather": "Prova meteo",
  "info.cityHint": "Vuoto usa la posizione approssimativa della connessione. Dati Open-Meteo, senza chiave.",
  "info.feeds": "Feed di notizie (RSS)",
- "info.feedsHint": "Un indirizzo per riga. Vuoto usa Google News nella lingua dell'app. Con l'IA configurata, i titoli vengono riassunti.",
+ "info.feedsHint": "Un indirizzo per riga. Vuoto usa Google News nella lingua dell'app.",
  "news.top": "Notizie principali: {list}.",
  "wx.now": "A {place}: {desc}, {temp}°C (percepita {feels}°C). Oggi massima {max}° e minima {min}°, probabilità di pioggia {rain}%.",
  "wx.tomorrow": "Domani a {place}: {desc}, massima {max}° e minima {min}°, probabilità di pioggia {rain}%.",

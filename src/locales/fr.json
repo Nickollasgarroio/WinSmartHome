@@ -722,7 +722,7 @@
  "info.testWeather": "Tester la météo",
  "info.cityHint": "Vide utilise la position approximative de votre connexion. Données Open-Meteo, sans clé.",
  "info.feeds": "Flux d'actualités (RSS)",
- "info.feedsHint": "Une adresse par ligne. Vide utilise Google Actualités dans la langue de l'app. Avec l'IA configurée, les titres sont résumés.",
+ "info.feedsHint": "Une adresse par ligne. Vide utilise Google Actualités dans la langue de l'app.",
  "news.top": "À la une : {list}.",
  "wx.now": "À {place} : {desc}, {temp}°C (ressenti {feels}°C). Aujourd'hui, max {max}° et min {min}°, {rain}% de risque de pluie.",
  "wx.tomorrow": "Demain à {place} : {desc}, max {max}° et min {min}°, {rain}% de risque de pluie.",

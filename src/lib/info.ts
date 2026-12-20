@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
-import { aiComplete, langName, selectionOf } from "./ai";
 import { getLang, t } from "./i18n";
 import { log } from "./logger";
 
@@ -60,20 +59,13 @@ async function weatherAnswer(cmd: string) {
   return t("wx.now", { place: w.place, desc: weatherDesc(w.code), temp: r(w.temp), feels: r(w.feels), max: r(today?.max ?? w.temp), min: r(today?.min ?? w.temp), rain: today?.rain ?? 0 });
 }
 
+/** Lê as manchetes como vieram, com a fonte: sem resumo por IA, que inventava fatos com modelos pequenos. */
 async function newsAnswer() {
   const cfg = await api.getConfig();
   const feeds = cfg.news_feeds?.length ? cfg.news_feeds : defaultFeeds();
-  const items = await invoke<Headline[]>("news_headlines", { feeds, limit: 10 });
-  const sel = selectionOf(cfg);
-  if (sel) {
-    try {
-      const list = items.map((h, i) => `${i + 1}. ${h.title} (${h.source})`).join("\n");
-      return await aiComplete(sel, `Summarize these news headlines for a voice assistant in ${langName()}: 3 or 4 short spoken sentences, most important first, no lists, no links, no markdown.`, list);
-    } catch (e) {
-      log("warn", "news", `AI summary failed, reading headlines: ${e}`);
-    }
-  }
-  return t("news.top", { list: items.slice(0, 3).map((h) => h.title).join(". ") });
+  const items = await invoke<Headline[]>("news_headlines", { feeds, limit: 4 });
+  log("info", "news", `Reading ${items.length} headlines`);
+  return t("news.top", { list: items.map((h) => `${h.title.replace(/[.!?]+$/, "")} (${h.source})`).join(". ") });
 }
 
 /** Responde clima e notícias; null se o pedido não for disso. */

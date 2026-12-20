@@ -722,7 +722,7 @@
  "info.testWeather": "Probar clima",
  "info.cityHint": "Vacío usa la ubicación aproximada de tu conexión. Datos de Open-Meteo, sin clave.",
  "info.feeds": "Feeds de noticias (RSS)",
- "info.feedsHint": "Una dirección por línea. Vacío usa Google Noticias en el idioma de la app. Con IA configurada, los titulares se resumen.",
+ "info.feedsHint": "Una dirección por línea. Vacío usa Google Noticias en el idioma de la app.",
  "news.top": "Principales noticias: {list}.",
  "wx.now": "En {place}: {desc}, {temp}°C (sensación de {feels}°C). Hoy, máxima de {max}° y mínima de {min}°, {rain}% de probabilidad de lluvia.",
  "wx.tomorrow": "Mañana en {place}: {desc}, máxima de {max}° y mínima de {min}°, {rain}% de probabilidad de lluvia.",

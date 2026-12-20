@@ -1,6 +1,10 @@
-//! Manchetes de feeds RSS ou Atom configuráveis (o resumo é feito pela IA na interface).
+//! Manchetes de feeds RSS ou Atom configuráveis, lidas como vieram (sem resumo por IA, para não inventar fatos).
 use serde::Serialize;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+/// Cache de 10 min por lista de feeds: a segunda pergunta responde na hora.
+static CACHE: Mutex<Option<(String, Instant, Vec<Headline>)>> = Mutex::new(None);
 
 #[derive(Serialize, Clone)]
 pub struct Headline {
@@ -84,6 +88,8 @@ fn parse(xml: &str, feed_url: &str) -> Vec<Headline> {
             let title = tag(block, "title").filter(|t| !t.is_empty())?;
             let link = tag(block, "link").filter(|l| l.starts_with("http")).or_else(|| atom_link(block)).unwrap_or_default();
             let source = tag(block, "source").unwrap_or_else(|| channel.clone());
+            // o Google Notícias repete a fonte no fim do título ("Manchete - G1")
+            let title = title.strip_suffix(&format!(" - {source}")).map(str::to_string).unwrap_or(title);
             Some(Headline { title, source, link })
         })
         .collect()
@@ -92,21 +98,37 @@ fn parse(xml: &str, feed_url: &str) -> Vec<Headline> {
 /// Manchetes dos feeds, intercaladas entre as fontes, até `limit`.
 #[tauri::command]
 pub async fn news_headlines(feeds: Vec<String>, limit: usize) -> Result<Vec<Headline>, String> {
-    let http = reqwest::Client::builder().user_agent("WinSmartHome").timeout(Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
+    let key = feeds.join("\n");
+    if let Some((k, at, items)) = CACHE.lock().unwrap().as_ref() {
+        if *k == key && at.elapsed() < Duration::from_secs(600) {
+            crate::log::info("news", format!("Headlines from cache ({} items)", items.len()));
+            return Ok(items.iter().take(limit).cloned().collect());
+        }
+    }
+    let http = reqwest::Client::builder().user_agent("WinSmartHome").timeout(Duration::from_secs(8)).build().map_err(|e| e.to_string())?;
     let t0 = Instant::now();
     crate::log::info("news", format!("Fetching {} feed(s)", feeds.len()));
+    // feeds em paralelo: o tempo total é o do feed mais lento, não a soma
+    let tasks: Vec<_> = feeds.iter().filter(|u| u.starts_with("http")).cloned().map(|url| {
+        let http = http.clone();
+        tauri::async_runtime::spawn(async move {
+            match http.get(&url).send().await.and_then(|r| r.error_for_status()) {
+                Ok(res) => match res.text().await {
+                    Ok(xml) => {
+                        let items = parse(&xml, &url);
+                        crate::log::info("news", format!("Feed read: {} items from {}", items.len(), reqwest::Url::parse(&url).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default()));
+                        Some(items)
+                    }
+                    Err(e) => { crate::log::warn("news", format!("Feed body failed: {e}")); None }
+                },
+                Err(e) => { crate::log::warn("news", format!("Feed failed: {}", e.status().map(|s| s.to_string()).unwrap_or_else(|| "connection".into()))); None }
+            }
+        })
+    }).collect();
     let mut lists = Vec::new();
-    for url in feeds.iter().filter(|u| u.starts_with("http")) {
-        match http.get(url).send().await.and_then(|r| r.error_for_status()) {
-            Ok(res) => match res.text().await {
-                Ok(xml) => {
-                    let items = parse(&xml, url);
-                    crate::log::info("news", format!("Feed read: {} items from {}", items.len(), reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default()));
-                    lists.push(items);
-                }
-                Err(e) => crate::log::warn("news", format!("Feed body failed: {e}")),
-            },
-            Err(e) => crate::log::warn("news", format!("Feed failed: {}", e.status().map(|s| s.to_string()).unwrap_or_else(|| "connection".into()))),
+    for task in tasks {
+        if let Ok(Some(items)) = task.await {
+            lists.push(items);
         }
     }
     let mut out = Vec::new();
@@ -126,6 +148,7 @@ pub async fn news_headlines(feeds: Vec<String>, limit: usize) -> Result<Vec<Head
         return Err(crate::i18n::t("rs.newsUnavailable"));
     }
     crate::log::info("news", format!("{} headlines in {} ms", out.len(), t0.elapsed().as_millis()));
+    *CACHE.lock().unwrap() = Some((key, Instant::now(), out.clone()));
     Ok(out)
 }
 

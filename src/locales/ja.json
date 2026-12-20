@@ -722,7 +722,7 @@
  "info.testWeather": "天気をテスト",
  "info.cityHint": "空欄なら接続のおおよその位置を使います。データは Open-Meteo、キー不要。",
  "info.feeds": "ニュースフィード（RSS）",
- "info.feedsHint": "1 行に 1 つのアドレス。空欄ならアプリの言語の Google ニュース。AI 設定時は見出しを要約します。",
+ "info.feedsHint": "1 行に 1 つのアドレス。空欄ならアプリの言語の Google ニュース。",
  "news.top": "主なニュース：{list}。",
  "wx.now": "{place}：{desc}、{temp}°C（体感 {feels}°C）。今日の最高 {max}°、最低 {min}°、降水確率 {rain}%。",
  "wx.tomorrow": "明日の{place}：{desc}、最高 {max}°、最低 {min}°、降水確率 {rain}%。",

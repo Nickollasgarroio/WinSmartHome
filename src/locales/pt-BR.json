@@ -727,7 +727,7 @@
  "info.testWeather": "Testar clima",
  "info.cityHint": "Vazio usa a localização aproximada da sua conexão. Dados do Open-Meteo, sem chave.",
  "info.feeds": "Feeds de notícias (RSS)",
- "info.feedsHint": "Um endereço por linha. Vazio usa o Google Notícias no idioma do app. Com IA configurada, as manchetes são resumidas.",
+ "info.feedsHint": "Um endereço por linha. Vazio usa o Google Notícias no idioma do app.",
  "news.top": "Principais notícias: {list}.",
  "wx.now": "Em {place}: {desc}, {temp}°C (sensação de {feels}°C). Hoje, máxima de {max}° e mínima de {min}°, chance de chuva de {rain}%.",
  "wx.tomorrow": "Amanhã em {place}: {desc}, máxima de {max}° e mínima de {min}°, chance de chuva de {rain}%.",

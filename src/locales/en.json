@@ -727,7 +727,7 @@
  "info.testWeather": "Test weather",
  "info.cityHint": "Empty uses your connection's approximate location. Data from Open-Meteo, no key needed.",
  "info.feeds": "News feeds (RSS)",
- "info.feedsHint": "One address per line. Empty uses Google News in the app language. With AI set up, headlines are summarized.",
+ "info.feedsHint": "One address per line. Empty uses Google News in the app language.",
  "news.top": "Top news: {list}.",
  "wx.now": "In {place}: {desc}, {temp}°C (feels like {feels}°C). Today, high {max}° and low {min}°, {rain}% chance of rain.",
  "wx.tomorrow": "Tomorrow in {place}: {desc}, high {max}° and low {min}°, {rain}% chance of rain.",
