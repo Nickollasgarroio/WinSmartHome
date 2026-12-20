@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
-import { emit } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { log } from "./logger";
 
@@ -37,6 +37,14 @@ export function onSpeaking(f: (playing: boolean) => void) {
   listeners.add(f);
   return () => { listeners.delete(f); };
 }
+
+// O backend parou a fala porque o usuário falou por cima (barge-in)
+listen("tts-interrupted", () => {
+  seq++;
+  clearTimeout(endTimer);
+  log("info", "tts", "Speech interrupted: the user spoke");
+  notify(false);
+}).catch(() => {});
 
 /** Interrompe a fala em andamento (e a que ainda está sendo gerada). */
 export function stopSpeaking() {

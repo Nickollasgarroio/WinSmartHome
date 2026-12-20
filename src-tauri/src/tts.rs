@@ -327,6 +327,29 @@ static PLAYING: std::sync::Mutex<Option<Vec<u8>>> = std::sync::Mutex::new(None);
 /// Muda a cada parada: fala que terminar de gerar depois disso não toca.
 static STOP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Fim previsto da fala em reprodução (ms desde a época Unix); 0 = em silêncio.
+static PLAY_UNTIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// O alto-falante está tocando a fala (com 300 ms de folga para o eco da sala).
+pub fn is_speaking() -> bool {
+    now_ms() < PLAY_UNTIL.load(Ordering::SeqCst) + 300
+}
+
+/// O usuário começou a falar por cima: para a fala e avisa a interface.
+pub fn barge_in(app: &AppHandle, reason: &str) {
+    if !is_speaking() {
+        return;
+    }
+    STOP_SEQ.fetch_add(1, Ordering::SeqCst);
+    stop_playback();
+    crate::log::info("tts", format!("Playback interrupted by the user ({reason})"));
+    let _ = app.emit("tts-interrupted", ());
+}
+
 /// Duração em ms pelo cabeçalho do WAV (PCM).
 fn wav_ms(wav: &[u8]) -> u64 {
     if wav.len() < 44 || &wav[0..4] != b"RIFF" {

@@ -543,6 +543,10 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         let mut last_partial = String::new();
         let mut floor = 300f32;
         let mut last_level = Instant::now();
+        // Interrupção (barge-in): nível do eco da própria fala e tempo de voz acima dele
+        let mut echo = 0f32;
+        let mut loud_ms = 0u32;
+        let mut speak_since: Option<Instant> = None;
 
         while !s2.load(Ordering::SeqCst) {
             if let Some(w) = whisper.as_mut() {
@@ -573,7 +577,47 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
                 }
 
                 match &mut mode {
+                    Mode::Wake if crate::tts::is_speaking() => {
+                        // O microfone também capta a fala do alto-falante. O eco tem nível
+                        // estável; a voz do usuário, perto do microfone, fica bem acima dele.
+                        let since = *speak_since.get_or_insert_with(|| { echo = level; loud_ms = 0; Instant::now() });
+                        let chunk_ms = (samples.len() as u64 * 1000 / rate.max(1) as u64) as u32;
+                        let limit = (echo * 3.0).max(floor * 5.0).max(1200.0);
+                        if since.elapsed() < Duration::from_millis(400) {
+                            echo = echo.max(level); // início da fala: aprende o eco
+                        } else if level > limit {
+                            loud_ms += chunk_ms;
+                        } else {
+                            echo = echo * 0.9 + level * 0.1;
+                            if level < limit * 0.6 { loud_ms = 0; }
+                        }
+                        preroll.extend(&samples);
+                        while preroll.len() > preroll_len {
+                            preroll.pop_front();
+                        }
+                        let fin = vosk.feed(&samples, &mut partial);
+                        let heard = fin.unwrap_or_else(|| partial.clone());
+                        let wake = heard != last_partial && after_wake(&heard, &wakes).is_some();
+                        last_partial = heard;
+                        if wake || loud_ms >= 300 {
+                            crate::log::info("voice", format!("User spoke over the assistant ({}, level {:.0}, echo {:.0})", if wake { "wake word" } else { "voice" }, level, echo));
+                            crate::tts::barge_in(&app, if wake { "wake word" } else { "voice" });
+                            speak_since = None;
+                            on_wake(&app);
+                            emit_state(&app, "listening");
+                            vosk.reset();
+                            partial.clear();
+                            last_partial.clear();
+                            mode = if has_whisper {
+                                let _ = ensure_whisper(&app, &mut whisper, &base, variant, &opts.language).map_err(|e| crate::log::error("voice", e));
+                                fresh_record(true, preroll.drain(..).collect())
+                            } else {
+                                Mode::VoskCommand(Instant::now())
+                            };
+                        }
+                    }
                     Mode::Wake => {
+                        speak_since = None;
                         floor = floor * 0.98 + level.min(floor * 4.0) * 0.02;
                         preroll.extend(&samples);
                         while preroll.len() > preroll_len {
