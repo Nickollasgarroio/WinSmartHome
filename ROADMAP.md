@@ -42,12 +42,12 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Whisper sob demanda e encerrado junto com o app (economia de ~500 MB por processo)
 - [ ] Onboarding na primeira abertura: Tuya → voz → IA → voz falada → preferências
 - [x] Resposta falada com Piper (neural, offline, voz por idioma), opcional, baixável
-- [ ] IA opcional: Ollama local (padrão) ou Gemini / Groq com chave gratuita
-- [ ] Provedores pagos opcionais (futuro): ChatGPT (OpenAI) e Claude (Anthropic), com chave do usuário
-- [ ] IA interpreta comandos em linguagem natural e entende pedidos livres ("clima de cinema na sala") e responde perguntas gerais
+- [x] IA opcional: Ollama local (padrão) ou Gemini / Groq com chave gratuita
+- [x] Provedores pagos opcionais: ChatGPT (OpenAI) e Claude (Anthropic), com chave do usuário
+- [x] IA interpreta comandos em linguagem natural e entende pedidos livres ("clima de cinema na sala") e responde perguntas gerais
 - [x] Hora e data
-- [ ] Clima atual e previsão (Open-Meteo, sem chave)
-- [ ] Notícias por RSS configurável, resumidas pela IA
+- [x] Clima atual e previsão (Open-Meteo, sem chave)
+- [x] Notícias por RSS configurável, resumidas pela IA
 
 - [x] Internacionalização da interface: idioma do sistema por padrão, troca manual, PT-BR, EN, ES, ZH, RU, IT, FR, DE e outros comuns
 
