@@ -11,7 +11,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Cenas da fita por voz ("modo aurora na fita"), incluindo cenas salvas
 - [x] Editor de padrões próprios para fitas (cores, quantidade, modo, velocidade, brilho, segmentos e direção), além do que o Smart Life oferece (falta testar na fita os modos além do fluxo e os bits de segmento e direção)
 - [x] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
-- [x] Painel de detalhes do dispositivo com todos os controles
+- [x] Painel de detalhes do dispositivo com todos os controles (inclui controles extras genéricos lidos da API: som, oscilação, trava, timer)
 - [x] Grupos/cômodos (aba Casa), "apaga a sala"
 - [x] Consultar estado ("a luz da sala está ligada?")
 - [x] Ar-condicionado / termostato ("ar em 22 graus")
@@ -52,21 +52,21 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] Internacionalização da interface: idioma do sistema por padrão, troca manual, PT-BR, EN, ES, ZH, RU, IT, FR, DE e outros comuns
 
 ## Fase 3: Rotinas e tempo
-- [ ] Editor visual de rotinas
-- [ ] Gatilho por frase ("boa noite")
-- [ ] Gatilho por horário e dias da semana
-- [ ] Gatilho por nascer/pôr do sol (localização configurável)
-- [ ] Gatilho por sensor Tuya (polling, ~2 a 5 s de atraso)
-- [ ] Ações de PC em rotinas (abrir apps, volume, bloquear tela)
-- [ ] Passo "esperar X" entre ações
-- [ ] Executar cenas criadas no Smart Life
+- [x] Editor visual de rotinas (página Rotinas)
+- [x] Gatilho por frase ("boa noite")
+- [x] Gatilho por horário e dias da semana
+- [x] Gatilho por nascer/pôr do sol (localização configurável)
+- [x] Gatilho por sensor Tuya (polling, ~2 a 5 s de atraso)
+- [x] Ações de PC em rotinas (abrir apps, volume, bloquear tela)
+- [x] Passo "esperar X" entre ações
+- [x] Executar cenas criadas no Smart Life
 - [x] Timer, alarme, lembretes
 - [x] Timer em dispositivo ("desliga a TV em 30 minutos")
 
 ## Fase 4: PC, mídia e organização
-- [ ] Controle de mídia do Windows (pausa, próxima, volume)
-- [ ] Spotify: "toca X no Spotify" (login opcional; reprodução exige Premium)
-- [ ] Comandos do PC: abrir apps, bloquear, desligar/reiniciar com confirmação, modo silencioso
+- [x] Controle de mídia do Windows (pausa, próxima, volume)
+- [x] Spotify pelas teclas de mídia do Windows (sem API nem login, por decisão do usuário; buscar música por nome fica de fora)
+- [x] Comandos do PC: abrir apps, bloquear, desligar/reiniciar com confirmação, modo silencioso
 - [ ] Listas de compras e tarefas por voz
 - [ ] Histórico de comandos
 
