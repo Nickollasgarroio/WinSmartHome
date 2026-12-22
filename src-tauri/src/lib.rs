@@ -274,12 +274,18 @@ fn get_config(state: State<AppState>) -> AppConfig {
 }
 
 #[tauri::command]
-fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Result<(), String> {
+fn save_config(app: AppHandle, state: State<AppState>, mut config: AppConfig) -> Result<(), String> {
     let old = state.config.lock().unwrap().clone();
     if old.hotkey != config.hotkey {
         register_hotkey(&app, &config.hotkey)?;
     }
-    config.save(&state.path)?;
+    {
+        // Os nomes só mudam por device_rename: a cópia da interface pode estar velha
+        let mut cur = state.config.lock().unwrap();
+        config.device_names = cur.device_names.clone();
+        config.save(&state.path)?;
+        *cur = config.clone();
+    }
     if old.tuya.access_id != config.tuya.access_id || old.tuya.access_secret != config.tuya.access_secret || old.tuya.region != config.tuya.region {
         state.tuya.reset_account();
     }
@@ -302,7 +308,6 @@ fn save_config(app: AppHandle, state: State<AppState>, config: AppConfig) -> Res
         || old.voice_enabled != config.voice_enabled
         || old.wake_words != config.wake_words
         || old.language != config.language;
-    *state.config.lock().unwrap() = config;
     log::info("app", "Settings saved");
     if voice_changed {
         apply_voice(&app)?;
@@ -343,7 +348,49 @@ async fn tuya_list_devices(state: State<'_, AppState>) -> Result<Vec<tuya::Devic
     for e in errors {
         log::warn("app", e);
     }
+    // Lê de novo: o usuário pode ter renomeado durante a consulta
+    let names = state.config.lock().unwrap().device_names.clone();
+    apply_names(&mut out, &names);
     Ok(out)
+}
+
+/// Troca os nomes da marca pelos dados pelo usuário (aparelhos e teclas).
+fn apply_names(devices: &mut [tuya::Device], names: &std::collections::HashMap<String, String>) {
+    for d in devices {
+        if let Some(n) = names.get(&d.id) {
+            d.original_name = Some(std::mem::replace(&mut d.name, n.clone()));
+        }
+        let prefix = format!("{}/", d.id);
+        d.key_names = names.iter()
+            .filter_map(|(k, n)| k.strip_prefix(&prefix).map(|code| (code.to_string(), n.clone())))
+            .collect();
+    }
+}
+
+/// Renomeia o aparelho ou uma tecla dele (só neste app). Nome vazio volta ao original.
+#[tauri::command]
+fn device_rename(state: State<AppState>, device_id: String, code: Option<String>, name: String) -> Result<(), String> {
+    let key = match code.as_deref().filter(|c| !c.is_empty()) {
+        Some(c) => format!("{device_id}/{c}"),
+        None => device_id,
+    };
+    log::info("app", format!("Renaming {key}"));
+    let name: String = name.trim().chars().take(60).collect();
+    let name = name.trim_end();
+    let mut cur = state.config.lock().unwrap();
+    let mut next = cur.clone();
+    if name.is_empty() {
+        next.device_names.remove(&key);
+    } else {
+        next.device_names.insert(key.clone(), name.to_string());
+    }
+    if let Err(e) = next.save(&state.path) {
+        log::error("app", format!("Rename of {key} failed: {e}"));
+        return Err(e);
+    }
+    *cur = next;
+    log::info("app", if name.is_empty() { format!("{key} back to its original name") } else { format!("{key} renamed to \"{name}\"") });
+    Ok(())
 }
 
 #[tauri::command]
@@ -388,7 +435,7 @@ async fn tuya_device_status(state: State<'_, AppState>, device_id: String) -> Re
     state.tuya.status(&cfg.tuya, &device_id).await
 }
 
-/// Exclui o aparelho da conta e dos cômodos.
+/// Exclui o aparelho da conta e dos cômodos, com os nomes dados a ele.
 #[tauri::command]
 async fn device_remove(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
     if lg::is_lg(&device_id) {
@@ -400,6 +447,8 @@ async fn device_remove(state: State<'_, AppState>, device_id: String) -> Result<
     for r in c.rooms.iter_mut() {
         r.device_ids.retain(|d| d != &device_id);
     }
+    let prefix = format!("{device_id}/");
+    c.device_names.retain(|k, _| k != &device_id && !k.starts_with(&prefix));
     c.save(&state.path)?;
     log::info("tuya", format!("Device {device_id} removed from account"));
     Ok(())
@@ -632,7 +681,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pc::geo_locate, pair_networks, pair_device, device_remove, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, weather::weather_get, news::news_headlines, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now, updater::update_install, updater::update_versions])
+        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pc::geo_locate, pair_networks, pair_device, device_remove, device_rename, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, weather::weather_get, news::news_headlines, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now, updater::update_install, updater::update_versions])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }

@@ -2,10 +2,12 @@ import { DeviceIcon } from "./DeviceIcon";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Loader2, Pause, Pencil, Power, Save, Snowflake, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
 import { api, categoryLabel, Device, modeLabel } from "../lib/api";
-import { buildCommands, Caps, capsFor, EFFECTS, featureLabel, Intent, refreshDevice, stateOf } from "../lib/devices";
+import { buildCommands, Caps, capsFor, EFFECTS, featureLabel, Intent, keyLabel, refreshDevice, relayLabel, stateOf } from "../lib/devices";
 import { log } from "../lib/logger";
 import { DreamPreview } from "./DreamPreview";
 import { DreamEditor } from "./DreamEditor";
+import { RenameField } from "./RenameField";
+import { SwitchPlate } from "./SwitchPlate";
 import { DREAM_PRESETS, DreamScene, encodeScene, loadCustomScenes, saveCustomScenes, sceneFromRaw } from "../lib/dreamlight";
 import { t } from "../lib/i18n";
 
@@ -13,6 +15,10 @@ const SWATCHES: { h: number; s: number }[] = [
   { h: 0, s: 100 }, { h: 28, s: 100 }, { h: 52, s: 100 }, { h: 120, s: 100 }, { h: 180, s: 100 },
   { h: 230, s: 100 }, { h: 275, s: 100 }, { h: 320, s: 70 },
 ];
+
+/** Opções do timer de cada tecla, em segundos. */
+const TIMER_OPTIONS = [300, 900, 1800, 3600, 7200, 14400, 28800];
+const timerLabel = (s: number) => (s === 0 ? t("panel.timerOff") : s % 3600 === 0 ? t("panel.hours", { n: s / 3600 }) : t("panel.minutes", { n: Math.ceil(s / 60) }));
 
 /** Painel com todos os controles que o aparelho suporta. */
 export function DevicePanel({ device, onClose, onChange, onRemove }: { device: Device; onRemove: (id: string) => Promise<void>; onClose: () => void; onChange: (d: Device) => void }) {
@@ -22,6 +28,7 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const [customScenes, setCustomScenes] = useState<DreamScene[]>(loadCustomScenes);
   const [sceneName, setSceneName] = useState("");
@@ -85,13 +92,41 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
         cmds.forEach((c) => { if (!nd.status.some((s) => s.code === c.code)) nd.status.push({ code: c.code, value: c.value }); });
         setD(nd);
         onChange(nd);
-        window.setTimeout(() => refreshDevice(nd).then((r) => { setD(r); onChange(r); }), 1500);
+        window.setTimeout(() => refreshDevice(nd).then((r) => {
+          // Só o status vem da releitura: o nome pode ter mudado nesse intervalo
+          setD((now) => {
+            const merged = { ...now, status: r.status };
+            queueMicrotask(() => onChange(merged));
+            return merged;
+          });
+        }), 1500);
       } catch (e) {
         setError(String(e));
         log("error", d.id.startsWith("lg:") ? "lg" : "tuya", `${d.name}: ${e}`);
       } finally {
         setBusy(false);
       }
+  }
+
+  /** Renomeia o aparelho ou, com `code`, uma tecla. Nome vazio volta ao original. */
+  async function rename(name: string, code?: string) {
+    try {
+      await api.renameDevice(d.id, name, code);
+    } catch (e) {
+      setError(t("panel.renameFail", { error: String(e) }));
+      throw e;
+    }
+    setError(null);
+    const patch = (x: Device): Device => {
+      if (code) {
+        const { [code]: _, ...rest } = x.key_names ?? {};
+        return { ...x, key_names: name ? { ...rest, [code]: name } : rest };
+      }
+      const original = x.original_name ?? x.name;
+      return { ...x, name: name || original, original_name: name ? original : null };
+    };
+    setD(patch);
+    onChange(patch(d));
   }
 
   async function remove() {
@@ -126,6 +161,10 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
   const cur = (code: string) => d.status.find((s) => s.code === code)?.value;
   const setEnum = (code: string, value: string) => send([{ code, value }]);
 
+  // Interruptor de parede: desenha as teclas mesmo quando há uma só
+  const plate = caps ? (caps.gangs.length > 1 || ["kg", "cz", "pc"].includes(d.category) ? caps.gangs : []) : [];
+  const timers = (caps?.extras ?? []).filter((x) => x.kind === "range" && /^countdown_\d+$/.test(x.code));
+  const extras = (caps?.extras ?? []).filter((x) => !timers.includes(x));
   const isLight = !!(caps?.bright || caps?.colour || caps?.temp);
   const showLight = !caps?.dream || tab === "light";
   const pairedLightControls = !!(caps?.temp && (caps.bright || caps.colour) && bright !== null);
@@ -136,8 +175,12 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
         <button className="modal-x" onClick={onClose} aria-label={t("common.close")}><X size={18} /></button>
         <div className="pd-head">
           <DeviceIcon device={d} />
-          <div>
-            <h3>{d.name}</h3>
+          <div className="pd-title">
+            {renaming ? (
+              <RenameField value={d.name} placeholder={d.original_name ?? d.name} label={t("panel.renameOf", { name: d.name })} onSave={(n) => rename(n)} onClose={() => setRenaming(false)} />
+            ) : (
+              <h3>{d.name}<button className="icon-btn" onClick={() => setRenaming(true)} aria-label={t("panel.renameOf", { name: d.name })} title={t("panel.rename")}><Pencil size={14} /></button></h3>
+            )}
             <p className="hint">{categoryLabel(d.category) ?? d.product_name} · {d.online ? t("common.online") : t("common.offline").toLowerCase()}{busy && <Loader2 size={12} className="spin" style={{ marginLeft: 6 }} />}</p>
           </div>
           {caps?.power && (
@@ -292,10 +335,42 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
             </div>
           </div>
         )}
-        {!!caps?.extras.length && (
+        {renaming && <p className="hint">{t("panel.renameHint")}</p>}
+
+        {plate.length > 0 && (
+          <SwitchPlate device={d} codes={plate} disabled={busy || !d.online}
+            onToggle={(codes, on) => send(codes.map((code) => ({ code, value: on })))}
+            onRename={(code, name) => rename(name, code)} />
+        )}
+
+        {timers.length > 0 && (
+          <div className="ctl-row device-control">
+            <span className="device-control-title">{t("panel.timers")}</span>
+            <div className="timer-grid">
+              {timers.map((x) => {
+                const raw = cur(x.code);
+                const secs = typeof raw === "number" ? raw : 0;
+                const max = x.kind === "range" ? x.range.max : 86400;
+                const options = [0, ...TIMER_OPTIONS.filter((s) => s <= max)];
+                if (!options.includes(secs)) options.push(secs);
+                const key = x.code.replace("countdown", "switch");
+                return (
+                  <label key={x.code}>
+                    {plate.includes(key) ? keyLabel(d, key) : featureLabel(x.code)}
+                    <select value={secs} disabled={busy || !d.online} onChange={(e) => send([{ code: x.code, value: +e.target.value }])}>
+                      {options.sort((a, b) => a - b).map((s) => <option key={s} value={s}>{timerLabel(s)}</option>)}
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {!!extras.length && (
           <div className="ctl-row device-control device-extras">
             <span className="device-control-title">{t("panel.moreControls")}</span>
-            {caps.extras.map((x) => {
+            {extras.map((x) => {
               const v = cur(x.code);
               if (x.kind === "bool") return (
                 <label key={x.code} className="extra-row">
@@ -306,7 +381,7 @@ export function DevicePanel({ device, onClose, onChange, onRemove }: { device: D
               if (x.kind === "enum") return (
                 <div key={x.code} className="climate-options">
                   <span>{featureLabel(x.code)}</span>
-                  {x.options.map((o) => <button key={o} aria-pressed={v === o} onClick={() => send([{ code: x.code, value: o }])}>{modeLabel(o)}</button>)}
+                  {x.options.map((o) => <button key={o} aria-pressed={v === o} onClick={() => send([{ code: x.code, value: o }])}>{(x.code.startsWith("relay_status") && relayLabel(o)) || modeLabel(o)}</button>)}
                 </div>
               );
               const r = x.range;

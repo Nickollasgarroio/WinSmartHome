@@ -447,9 +447,72 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
 
 /* Controles extras lidos da API (som, oscilação, trava, timer...) */
 .device-extras { display: flex; flex-direction: column; gap: 10px; }
-.device-extras .extra-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.modal .device-extras .extra-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
 .device-extras .extra-row .slider { flex: 1; max-width: 60%; }
-.device-extras input[role="switch"] { width: 18px; height: 18px; accent-color: var(--cyan); }
+/* Chave deslizante no lugar da caixa de seleção */
+.modal .device-extras input[role="switch"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0; padding: 0;
+  border: 0; border-radius: 999px; background: #2a374b; cursor: pointer; transition: background 0.2s;
+}
+.modal .device-extras input[role="switch"]::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s;
+}
+.modal .device-extras input[role="switch"]:checked { background: var(--cyan); }
+.modal .device-extras input[role="switch"]:checked::after { transform: translateX(18px); }
+.modal .device-extras input[role="switch"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.device-extras .climate-options button { min-height: 38px; border-radius: 10px; background: #1a2334; font-size: 13.5px; }
+.device-extras .climate-options button:hover { background: #25354b; }
+.device-extras .climate-options button[aria-pressed="true"] { background: color-mix(in srgb, var(--cyan) 13%, transparent); }
+
+/* Interruptor de parede: placa clara com teclas físicas */
+.plate-box { gap: 12px; padding: 14px; }
+.plate-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.plate-head span { margin-right: auto; }
+.plate-head button { height: 30px; padding: 0 12px; border-radius: 8px; background: #1a2334; font-size: 13px; }
+.plate-head button:hover { background: #25354b; }
+.plate {
+  display: grid; gap: 3px; width: 100%; padding: 12px; border-radius: 16px;
+  background: linear-gradient(170deg, #f3f5f8, #cfd5de); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(15, 23, 42, 0.22), 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+.plate-key {
+  position: relative; height: 148px; border-radius: 5px; overflow: hidden;
+  /* Solta: a metade de cima fica saltada e pega a luz */
+  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 48%, #dde2e9 52%, #c9d0da 100%);
+  box-shadow: 0 0 0 1px #aab3c0, 0 3px 4px rgba(15, 23, 42, 0.28);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.plate-key:first-child { border-radius: 10px 5px 5px 10px; }
+.plate-key:last-child { border-radius: 5px 10px 10px 5px; }
+.plate-key:only-child { border-radius: 10px; max-width: 150px; width: 100%; justify-self: center; }
+.plate-key:hover:not(:disabled) { filter: brightness(1.03); }
+.plate-key[aria-checked="true"] {
+  /* Pressionada: a luz passa para a metade de baixo e surge sombra no topo */
+  background: linear-gradient(180deg, #c3cad5 0%, #dbe0e7 48%, #eef1f5 52%, #ffffff 100%);
+  box-shadow: 0 0 0 1px #aab3c0, inset 0 6px 9px -4px rgba(15, 23, 42, 0.45);
+}
+.plate-key:active:not(:disabled) { box-shadow: 0 0 0 1px #aab3c0, inset 0 0 12px rgba(15, 23, 42, 0.35); }
+.plate-key:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+.plate-key:disabled { cursor: default; }
+.plate-led { position: absolute; left: 50%; bottom: 16px; width: 22px; height: 4px; margin-left: -11px; border-radius: 4px; background: #9aa4b2; transition: background 0.2s, box-shadow 0.2s; }
+.plate-key[aria-checked="true"] .plate-led { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+.plate-names { display: grid; gap: 3px; padding: 0 12px; }
+.plate-names button { position: relative; min-width: 0; padding: 6px 4px; border-radius: 8px; display: grid; justify-items: center; gap: 2px; font-size: 13.5px; }
+.plate-names button:hover, .plate-names button:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.plate-names span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plate-names small { color: var(--muted); font-size: 12px; }
+.plate-names svg { color: var(--muted); }
+.timer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.timer-grid label { min-width: 0; gap: 6px; }
+.timer-grid select { width: 100%; height: 38px; padding: 0 8px; color-scheme: dark; }
+
+/* Renomear aparelho ou tecla */
+.pd-title { flex: 1; min-width: 0; }
+.pd-title h3 { overflow-wrap: anywhere; }
+.pd-title h3 .icon-btn { flex: none; margin-left: 0; }
+.rename-field { display: flex; align-items: center; gap: 4px; }
+.rename-field input { flex: 1; min-width: 0; height: 38px; }
+.rename-field .icon-btn { flex: none; margin-left: 0; }
+@media (prefers-reduced-motion: reduce) { .plate-key, .plate-led { transition: none; } }
 
 /* Editor de padrões da fita dreamcolor */
 .dream-edit { right: 30px; }

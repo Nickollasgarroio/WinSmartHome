@@ -21,6 +21,10 @@ pub struct DeviceStatus {
 pub struct Device {
     pub id: String,
     pub name: String,
+    /// Nome vindo da marca, quando o usuário deu outro
+    pub original_name: Option<String>,
+    /// Nomes dados às teclas (código -> nome)
+    pub key_names: HashMap<String, String>,
     pub online: bool,
     pub category: String,
     pub icon: String,
@@ -174,6 +178,8 @@ impl TuyaClient {
                 out.push(Device {
                     id: d["id"].as_str().unwrap_or_default().into(),
                     name: d["name"].as_str().map(String::from).unwrap_or_else(|| crate::i18n::t("rs.unnamed")),
+                    original_name: None,
+                    key_names: HashMap::new(),
                     online: d["online"].as_bool().unwrap_or(false),
                     category: d["category"].as_str().unwrap_or_default().into(),
                     icon: d["icon"].as_str().unwrap_or_default().into(),

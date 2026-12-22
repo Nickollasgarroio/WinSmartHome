@@ -2,7 +2,7 @@ import { DeviceIcon } from "../components/DeviceIcon";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw, Search, WifiOff } from "lucide-react";
 import { AddDevice, type StartPair } from "../components/AddDevice";
-import { api, categoryLabel, Device, isOn, switchCode } from "../lib/api";
+import { api, categoryLabel, Device, isOn, powerCodes, switchCode } from "../lib/api";
 import { t } from "../lib/i18n";
 
 type Props = { pairing: boolean; onPair: StartPair; devices: Device[]; loading: boolean; error: string | null; reload: () => void; setDevices: (d: Device[]) => void; openDevice: (d: Device) => void };
@@ -22,13 +22,13 @@ export function Devices({ pairing, onPair, devices, loading, error, reload, setD
   }, [devices, q]);
 
   async function toggle(d: Device) {
-    const code = switchCode(d);
-    if (!code) return;
+    const codes = powerCodes(d);
+    if (!codes.length) return;
     const value = !isOn(d);
     setPending(d.id);
     try {
-      await api.sendCommand(d.id, code, value);
-      setDevices(devices.map((x) => (x.id === d.id ? { ...x, status: x.status.map((s) => (s.code === code ? { ...s, value } : s)) } : x)));
+      await api.sendCommands(d.id, codes.map((code) => ({ code, value })));
+      setDevices(devices.map((x) => (x.id === d.id ? { ...x, status: x.status.map((s) => (codes.includes(s.code) ? { ...s, value } : s)) } : x)));
     } catch (e) {
       alert(String(e));
     } finally {

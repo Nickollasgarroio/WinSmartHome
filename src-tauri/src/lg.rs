@@ -95,6 +95,8 @@ impl LgClient {
             out.push(Device {
                 id: format!("{PREFIX}{id}"),
                 name: info["alias"].as_str().map(String::from).unwrap_or_else(|| crate::i18n::t("rs.lgDevice")),
+                original_name: None,
+                key_names: Default::default(),
                 online,
                 category: category(kind).into(),
                 icon: String::new(),

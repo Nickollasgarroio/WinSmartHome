@@ -72,6 +72,8 @@ pub struct AppConfig {
     pub idle_minutes: u32,
     /// Atualizar sozinho pelas releases do GitHub (verifica, baixa e instala em segundo plano)
     pub auto_update: bool,
+    /// Nomes dados pelo usuário: "<id>" para o aparelho, "<id>/<código>" para uma tecla
+    pub device_names: std::collections::HashMap<String, String>,
 }
 
 impl Default for AppConfig {
@@ -99,6 +101,7 @@ impl Default for AppConfig {
             economy_mode: false,
             idle_minutes: 30,
             auto_update: true,
+            device_names: Default::default(),
         }
     }
 }

@@ -26,6 +26,8 @@ export type AppConfig = {
   economy_mode: boolean;
   idle_minutes: number;
   auto_update: boolean;
+  /** Nomes dados pelo usuário: "<id>" ou "<id>/<código>". */
+  device_names: Record<string, string>;
 };
 export type Room = { id: string; name: string; icon: string; device_ids: string[]; /** Posição na planta da aba Casa: "" automática, "none" fora da planta ou o id da posição */ spot?: string };
 type MinMax = { min?: number; max?: number; scale?: number; step?: number };
@@ -48,6 +50,10 @@ export type DeviceStatus = { code: string; value: unknown };
 export type Device = {
   id: string;
   name: string;
+  /** Nome vindo da marca, quando o usuário deu outro. */
+  original_name?: string | null;
+  /** Nomes dados às teclas (código -> nome). */
+  key_names?: Record<string, string>;
   online: boolean;
   category: string;
   icon: string;
@@ -68,6 +74,9 @@ export const api = {
   deviceSpec: (deviceId: string) => invoke<DeviceSpec>("tuya_device_spec", { deviceId }),
   deviceStatus: (deviceId: string) => invoke<DeviceStatus[]>("tuya_device_status", { deviceId }),
   removeDevice: (deviceId: string) => invoke<void>("device_remove", { deviceId }),
+  /** Renomeia o aparelho ou uma tecla (code); vazio volta ao original. */
+  renameDevice: (deviceId: string, name: string, code?: string) =>
+    invoke<void>("device_rename", { deviceId, code: code ?? null, name }),
   pairNetworks: () => invoke<{ current: string | null; networks: WifiNetwork[] }>("pair_networks"),
   pairDevice: (deviceSsid: string, homeSsid: string, homePass: string, timeZone: string, modern: boolean) =>
     invoke<string[]>("pair_device", { deviceSsid, homeSsid, homePass, timeZone, modern }),
@@ -90,15 +99,33 @@ export const categoryLabel = (c: string): string | undefined => (CATEGORIES.incl
 
 export const LIGHT_CATEGORIES = ["dj", "dd", "fwd", "xdd", "dc", "tgkg", "tgq"];
 
-/** Código booleano de liga/desliga do dispositivo, se houver. */
-export function switchCode(d: Device): string | undefined {
-  const pref = ["switch_led", "switch", "switch_1"].find((c) => d.status.some((s) => s.code === c));
-  return pref ?? d.status.find((s) => s.code.startsWith("switch") && typeof s.value === "boolean")?.code;
+/** Teclas de um interruptor (switch_1, switch_2...), em ordem. */
+export function gangCodes(d: Device): string[] {
+  return d.status
+    .filter((s) => /^switch_\d+$/.test(s.code) && typeof s.value === "boolean")
+    .map((s) => s.code)
+    .sort((a, b) => Number(a.slice(7)) - Number(b.slice(7)));
 }
 
+/** Códigos que ligam/desligam o aparelho inteiro (todas as teclas, no interruptor). */
+export function powerCodes(d: Device): string[] {
+  const main = ["switch_led", "switch"].find((c) => d.status.some((s) => s.code === c));
+  if (main) return [main];
+  const gangs = gangCodes(d);
+  if (gangs.length) return gangs;
+  const other = d.status.find((s) => s.code.startsWith("switch") && typeof s.value === "boolean")?.code;
+  return other ? [other] : [];
+}
+
+/** Código booleano de liga/desliga do dispositivo, se houver. */
+export function switchCode(d: Device): string | undefined {
+  return powerCodes(d)[0];
+}
+
+/** Ligado se qualquer um dos códigos de energia estiver ligado. */
 export function isOn(d: Device): boolean {
-  const code = switchCode(d);
-  return code ? d.status.find((s) => s.code === code)?.value === true : false;
+  const codes = powerCodes(d);
+  return d.status.some((s) => codes.includes(s.code) && s.value === true);
 }
 
 export function iconUrl(d: Device) {

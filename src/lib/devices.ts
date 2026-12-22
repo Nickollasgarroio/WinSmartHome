@@ -2,7 +2,7 @@
  * Capacidades dos dispositivos Tuya e tradução de "intenções" em comandos.
  * A especificação de cada aparelho (faixas de brilho, cor etc.) vem da Tuya e fica em cache.
  */
-import { api, Device, DeviceSpec, SpecFunction } from "./api";
+import { api, Device, DeviceSpec, gangCodes, powerCodes, SpecFunction } from "./api";
 import { log } from "./logger";
 import { DREAM_PRESETS, DreamScene, encodeScene } from "./dreamlight";
 import { t } from "./i18n";
@@ -10,6 +10,8 @@ import { t } from "./i18n";
 export type Range = { code: string; min: number; max: number; scale: number; step: number };
 export type Caps = {
   power?: string;
+  /** Teclas de um interruptor ou régua (switch_1, switch_2...); vazio quando não há canais numerados */
+  gangs: string[];
   bright?: Range;
   temp?: Range;
   colour?: { code: string; h: [number, number]; s: [number, number]; v: [number, number] };
@@ -39,6 +41,17 @@ export function featureLabel(code: string): string {
   const s = code.replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Nome de uma tecla: o dado pelo usuário ou "Tecla N". */
+export function keyLabel(d: Device, code: string): string {
+  return d.key_names?.[code] ?? t("panel.keyN", { n: code.replace(/\D+/g, "") });
+}
+
+const RELAY_KEYS: Record<string, string> = {
+  "0": "relay.off", "1": "relay.on", "2": "relay.last", off: "relay.off", on: "relay.on", power_off: "relay.off", power_on: "relay.on", last: "relay.last", memory: "relay.last",
+};
+/** Opção de "ao voltar a energia" legível; undefined se o valor não for conhecido. */
+export const relayLabel = (v: string): string | undefined => (RELAY_KEYS[v] ? t(RELAY_KEYS[v]) : undefined);
 
 /** O que o usuário quer fazer (vindo da voz, do painel ou de uma rotina). */
 export type Intent = {
@@ -100,7 +113,7 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
   const first = (...codes: string[]) => codes.find(has);
   const enumOpts = (c: string) => (fns.get(c)?.values?.range as string[] | undefined) ?? [];
 
-  const caps: Caps = { effects: [], extras: [] };
+  const caps: Caps = { gangs: gangCodes(d), effects: [], extras: [] };
   caps.power = first("switch_led", "switch", "switch_1") ?? [...fns.keys()].find((c) => c.startsWith("switch") && fns.get(c)?.type === "Boolean");
   const b = first("bright_value_v2", "bright_value", "bright_value_1");
   if (b) caps.bright = range(b, fns.get(b));
@@ -136,7 +149,7 @@ export function capsOf(d: Device, spec: DeviceSpec | null): Caps {
   const used = new Set<string>([
     caps.power, caps.bright?.code, caps.temp?.code, caps.colour?.code, caps.mode, caps.scene, caps.dream,
     caps.setTemp?.code, caps.acMode?.code, caps.fan?.code, caps.position?.code, caps.control?.code,
-    ...caps.effects.map((e) => e.code),
+    ...caps.effects.map((e) => e.code), ...caps.gangs,
   ].filter((c): c is string => !!c));
   if (spec?.functions?.length) {
     for (const f of fns.values()) {
@@ -173,9 +186,15 @@ function parseColour(v: unknown): { h: number; s: number; v: number } | null {
   }
 }
 
+/** Códigos do liga/desliga geral: num interruptor de várias teclas, todas elas. */
+const masterCodes = (d: Device, caps: Caps): string[] => {
+  const codes = powerCodes(d);
+  return caps.power && codes.includes(caps.power) ? codes : caps.power ? [caps.power] : [];
+};
+
 /** Estado atual legível: ligado?, brilho %, modo, cor… */
 export function stateOf(d: Device, caps: Caps) {
-  const on = caps.power ? statusOf(d, caps.power) === true : undefined;
+  const on = caps.power ? masterCodes(d, caps).some((c) => statusOf(d, c) === true) : undefined;
   const mode = statusOf(d, caps.mode) as string | undefined;
   let brightness: number | undefined;
   let color: { h: number; s: number } | undefined;
@@ -259,7 +278,7 @@ export function buildCommands(d: Device, caps: Caps, intent: Intent): Command[] 
 
   const wantsLight = it.brightness !== undefined || it.color || it.white !== undefined || it.effect || it.deviceEffect || it.dreamScene;
   if (caps.power && (it.power !== undefined || wantsLight)) {
-    cmds.unshift({ code: caps.power, value: it.power ?? true });
+    cmds.unshift(...masterCodes(d, caps).map((code) => ({ code, value: it.power ?? true })));
   }
 
   if (it.color && caps.colour) {
