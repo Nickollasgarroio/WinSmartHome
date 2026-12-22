@@ -12,6 +12,7 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
   const activeRef = useRef(active);
   activeRef.current = active;
   const levelRef = useRef(0);
+  const wakeRef = useRef<() => void>(() => {});
   const economyRef = useRef(getMode() === "economy");
   useEffect(() => onMode((m) => { economyRef.current = m === "economy"; }), []);
 
@@ -31,16 +32,30 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
     let level = 0;
     let raf = 0;
     let shown = 0; // carga exibida no anel (suavizada)
-    let lastFrame = 0;
+    let timer = 0;
+    let lastNow = 0;
+    let t = 0; // relógio próprio: para com a janela sem foco, e a onda continua de onde estava
 
-    const draw = (t: number) => {
-      raf = requestAnimationFrame(draw);
-      // Janela oculta: não desenha. Modo econômico: ~30 fps.
+    // Próximo quadro. Agendar por timer (e não por requestAnimationFrame direto) evita acordar
+    // a GPU na taxa do monitor (até 144 Hz ou mais) quando nada precisa se mexer.
+    const next = () => {
+      const lively = activeRef.current || levelRef.current > 0.02;
+      const fps = lively ? (economyRef.current ? 30 : 60) : document.hasFocus() ? 24 : 1;
+      timer = window.setTimeout(() => { raf = requestAnimationFrame(draw); }, Math.max(0, 1000 / fps - 8));
+    };
+    // Ao focar ou começar a ouvir, não espera o quadro lento terminar
+    const wake = () => { clearTimeout(timer); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+    wakeRef.current = wake;
+
+    const draw = (now: number) => {
+      next();
       if (document.hidden) return;
-      if (economyRef.current && t - lastFrame < 33) return;
-      lastFrame = t;
+      const lively = activeRef.current || levelRef.current > 0.02;
+      if (lively || document.hasFocus()) t += Math.min(now - lastNow, 100);
+      lastNow = now;
       const { charge, loading } = engineCharge();
-      shown += (charge - shown) * (charge > shown ? 0.08 : 0.2);
+      // Sem foco há 1 quadro por segundo: o anel vai direto ao valor
+      shown += (charge - shown) * (!lively && !document.hasFocus() ? 1 : charge > shown ? 0.08 : 0.2);
       const waves = Math.max(Math.min(1, shown * 4), activeRef.current ? 0.6 : 0);
       // sobe rápido com a voz, desce devagar
       const target = levelRef.current;
@@ -111,8 +126,15 @@ export function Orb({ active, size = SIZE }: { active: boolean; size?: number | 
 
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    window.addEventListener("focus", wake);
+    return () => {
+      wakeRef.current = () => {};
+      window.removeEventListener("focus", wake);
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
   }, []);
+  useEffect(() => { if (active) wakeRef.current(); }, [active]);
 
   return <canvas ref={ref} className="orb" style={{ width: size, height: size }} />;
 }
