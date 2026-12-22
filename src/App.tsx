@@ -141,6 +141,11 @@ export default function App() {
         setVoiceCommand({ id: Date.now(), text: e.payload });
       }),
     ];
+    // A voz pode ter ficado pronta antes de a interface abrir, e o evento se perde: consulta o estado
+    Promise.all(subs)
+      .then(() => api.voiceStatus())
+      .then((v) => { if (alive && v.running) setVoiceState((now) => (now === "off" ? "idle" : now)); })
+      .catch((e) => log("warn", "voice", `Could not read the voice status: ${e}`));
     return () => { alive = false; clearTimeout(timer); subs.forEach((p) => p.then((f) => f())); };
   }, [load]);
 

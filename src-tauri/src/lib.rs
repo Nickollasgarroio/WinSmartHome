@@ -566,6 +566,35 @@ async fn tuya_send_command(state: State<'_, AppState>, device_id: String, code: 
 static TRAY_ITEMS: std::sync::OnceLock<(MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)> = std::sync::OnceLock::new();
 
 /// Idioma da interface: vale para as mensagens do backend e o menu da bandeja.
+static UI_READY: AtomicBool = AtomicBool::new(false);
+
+/// A interface da janela principal abriu.
+#[tauri::command]
+fn ui_ready() {
+    UI_READY.store(true, Ordering::SeqCst);
+    log::info("app", "Interface ready");
+}
+
+/// Se a interface não abrir (janela em branco), recarrega até 3 vezes.
+fn watch_ui(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        for attempt in 1..=3 {
+            tokio_sleep(12).await;
+            if UI_READY.load(Ordering::SeqCst) {
+                return;
+            }
+            log::warn("app", format!("Interface did not load, reloading (attempt {attempt}/3)"));
+            if let Some(Err(e)) = app.get_webview_window("main").map(|w| w.reload()) {
+                log::error("app", format!("Interface reload failed: {e}"));
+            }
+        }
+        tokio_sleep(12).await;
+        if !UI_READY.load(Ordering::SeqCst) {
+            log::error("app", "Interface did not load after 3 reloads");
+        }
+    });
+}
+
 #[tauri::command]
 fn set_ui_language(lang: String) {
     i18n::set_lang(&lang);
@@ -602,6 +631,14 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Precisa ser o primeiro plugin: abrir de novo só mostra a janela que já existe.
+        // Duas cópias disputariam microfone, atalho e Whisper, e executariam cada comando em dobro.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            log::info("app", "Second launch blocked: already running");
+            if !args.iter().any(|a| a == "--minimized") {
+                show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
@@ -666,6 +703,7 @@ pub fn run() {
             resources::start_periodic();
             updater::start(app.handle());
             build_tray(app)?;
+            watch_ui(app.handle().clone());
             let autostarted = std::env::args().any(|a| a == "--minimized");
             if start_minimized || autostarted {
                 if let Some(w) = app.get_webview_window("main") {
@@ -681,7 +719,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pc::geo_locate, pair_networks, pair_device, device_remove, device_rename, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, weather::weather_get, news::news_headlines, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now, updater::update_install, updater::update_versions])
+        .invoke_handler(tauri::generate_handler![ui_ready, set_ui_language, ask_ollama, scheduler::schedule_list, scheduler::schedule_add, scheduler::schedule_cancel, scheduler::schedule_snooze, scheduler::schedule_pending, scheduler::schedule_dismiss, scheduler::schedule_notify, scheduler::schedule_alert_fit, engines::engine_states, set_idle_minutes, ollama::ollama_warm, ollama::ollama_status, ollama::ollama_start, ollama::ollama_install, ollama::ollama_uninstall, ollama::ollama_pull, ollama::ollama_delete, get_config, save_config, tuya_list_devices, tuya_send_command, tuya_send_commands, tuya_device_spec, tuya_device_status, tuya_scenes, tuya_scene_run, pc::pc_media, pc::pc_open, pc::pc_power, pc::geo_locate, pair_networks, pair_device, device_remove, device_rename, get_logs, clear_logs, log_frontend, open_logs_folder, voice_status, voice_ensure, voice_set_hints, voice_listen_now, ai::ai_key_status, ai::ai_set_key, ai::ai_ask, ai::ai_complete, ai::ai_models, ai::ai_test, weather::weather_get, news::news_headlines, tts::tts_status, tts::tts_install, tts::tts_remove, tts::tts_speak, tts::tts_stop, tts::tts_warm, updater::update_status, updater::update_check_now, updater::update_install, updater::update_versions])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar WinSmartHome");
 }
