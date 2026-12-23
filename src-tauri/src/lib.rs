@@ -324,7 +324,7 @@ fn save_config(app: AppHandle, state: State<AppState>, mut config: AppConfig) ->
 #[tauri::command]
 /// Lista os aparelhos de todas as contas conectadas (Tuya, LG…). Os comandos `tuya_*`
 /// encaminham para o conector certo pelo prefixo do id (`lg:`).
-async fn tuya_list_devices(state: State<'_, AppState>) -> Result<Vec<tuya::Device>, String> {
+async fn tuya_list_devices(state: State<'_, AppState>, include_lg: Option<bool>) -> Result<Vec<tuya::Device>, String> {
     let cfg = state.config.lock().unwrap().clone();
     let has_tuya = !cfg.tuya.access_id.is_empty();
     let has_lg = !cfg.lg.token.trim().is_empty();
@@ -336,7 +336,8 @@ async fn tuya_list_devices(state: State<'_, AppState>) -> Result<Vec<tuya::Devic
             Err(e) => errors.push(e),
         }
     }
-    if has_lg {
+    // A sincronização frequente da aba Casa deixa a LG de fora (limite de consultas menor)
+    if has_lg && include_lg.unwrap_or(true) {
         match state.lg.list_devices(&cfg.lg).await {
             Ok(d) => out.extend(d),
             Err(e) => errors.push(e),
@@ -446,6 +447,7 @@ async fn device_remove(state: State<'_, AppState>, device_id: String) -> Result<
     let mut c = state.config.lock().unwrap();
     for r in c.rooms.iter_mut() {
         r.device_ids.retain(|d| d != &device_id);
+        r.device_pos.retain(|k, _| !k.ends_with(&format!(":{device_id}")));
     }
     let prefix = format!("{device_id}/");
     c.device_names.retain(|k, _| k != &device_id && !k.starts_with(&prefix));

@@ -31,6 +31,8 @@ pub struct Room {
     pub device_ids: Vec<String>,
     /// Posição na planta da aba Casa ("" automática, "none" fora da planta)
     pub spot: String,
+    /// Lugar dos aparelhos na planta: "<3d|2d>:<id do aparelho>" -> x e y de 0 a 1
+    pub device_pos: std::collections::HashMap<String, [f64; 2]>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]

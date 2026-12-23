@@ -29,7 +29,7 @@ export type AppConfig = {
   /** Nomes dados pelo usuário: "<id>" ou "<id>/<código>". */
   device_names: Record<string, string>;
 };
-export type Room = { id: string; name: string; icon: string; device_ids: string[]; /** Posição na planta da aba Casa: "" automática, "none" fora da planta ou o id da posição */ spot?: string };
+export type Room = { id: string; name: string; icon: string; device_ids: string[]; /** Posição na planta da aba Casa: "" automática, "none" fora da planta ou o id da posição */ spot?: string; /** Lugar dos aparelhos na planta: "<3d|2d>:<id do aparelho>" -> x e y de 0 a 1 */ device_pos?: Record<string, [number, number]> };
 type MinMax = { min?: number; max?: number; scale?: number; step?: number };
 export type SpecValues = MinMax & { unit?: string; range?: string[]; h?: MinMax; s?: MinMax; v?: MinMax };
 export type SpecFunction = { code: string; type: string; values: SpecValues; name?: string };
@@ -63,14 +63,21 @@ export type Device = {
 
 export type WifiNetwork = { ssid: string; signal: number; band24: boolean; open: boolean; device: boolean };
 
+/** Hora do último comando de cada aparelho, para não aceitar logo depois um estado antigo da nuvem. */
+export const commandedAt = new Map<string, number>();
+
 export const api = {
   getConfig: () => invoke<AppConfig>("get_config"),
   saveConfig: (config: AppConfig) => invoke<void>("save_config", { config }),
-  listDevices: () => invoke<Device[]>("tuya_list_devices"),
-  sendCommand: (deviceId: string, code: string, value: unknown) =>
-    invoke<void>("tuya_send_command", { deviceId, code, value }),
-  sendCommands: (deviceId: string, commands: { code: string; value: unknown }[]) =>
-    invoke<void>("tuya_send_commands", { deviceId, commands }),
+  listDevices: (includeLg = true) => invoke<Device[]>("tuya_list_devices", { includeLg }),
+  sendCommand: (deviceId: string, code: string, value: unknown) => {
+    commandedAt.set(deviceId, Date.now());
+    return invoke<void>("tuya_send_command", { deviceId, code, value });
+  },
+  sendCommands: (deviceId: string, commands: { code: string; value: unknown }[]) => {
+    commandedAt.set(deviceId, Date.now());
+    return invoke<void>("tuya_send_commands", { deviceId, commands });
+  },
   deviceSpec: (deviceId: string) => invoke<DeviceSpec>("tuya_device_spec", { deviceId }),
   deviceStatus: (deviceId: string) => invoke<DeviceStatus[]>("tuya_device_status", { deviceId }),
   removeDevice: (deviceId: string) => invoke<void>("device_remove", { deviceId }),

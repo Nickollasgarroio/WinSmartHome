@@ -18,6 +18,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { DevicePanel } from "./components/DevicePanel";
 import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
 import { log } from "./lib/logger";
+import { loadHouse } from "./lib/house";
 import { t, useLang } from "./lib/i18n";
 
 const TITLES: Record<Page, string> = { assistant: "nav.assistant", home: "nav.home", devices: "nav.devices", routines: "nav.routines", lists: "nav.lists", console: "nav.console", settings: "nav.settings" };
@@ -41,6 +42,9 @@ export default function App() {
 
   // Gatilhos de rotinas (horário, sol e sensores)
   useEffect(() => { startRoutineEngine(); }, []);
+
+  // Imagens da aba Casa prontas antes de ela abrir
+  useEffect(() => { loadHouse().catch(() => {}); }, []);
 
   // Deixa o modelo de IA carregado para o primeiro pedido não esperar a carga inicial
   useEffect(() => {
