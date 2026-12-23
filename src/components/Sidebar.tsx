@@ -1,4 +1,5 @@
 import { Cpu, Home, ListChecks, Mic, Settings, Terminal, Workflow } from "lucide-react";
+import { VersionMenu } from "./VersionMenu";
 import logo from "../logo.png";
 import { t } from "../lib/i18n";
 
@@ -33,6 +34,7 @@ export function Sidebar({ page, onChange, connected }: { page: Page; onChange: (
         <i />
         <span>{connected ? t("conn.ok") : connected === false ? t("conn.tuyaOff") : t("conn.checking")}</span>
       </div>
+      <VersionMenu />
     </aside>
   );
 }

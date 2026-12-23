@@ -8,3 +8,6 @@ src-tauri/gen/
 *.key
 *.key.pub
 .tauri/
+
+# Histórico de trabalho: só local, nunca publicar
+contexto_atual.md

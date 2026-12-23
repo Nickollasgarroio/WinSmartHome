@@ -38,8 +38,11 @@
 ## Atualização automática
 
 - Plugin `tauri-plugin-updater`, módulo `src-tauri/src/updater.rs`.
-- Verifica 1 minuto após abrir e a cada 6 horas, baixa em segundo plano (progresso no log a cada 10%) e instala quando a janela principal está na bandeja ou minimizada. O instalador roda em modo `passive` (só uma barra de progresso, sem perguntas) e reabre o app.
+- Cada push no `main` gera e publica uma versão nova (mudanças só em `.md` e `docs/` não geram). Os apps instalados a recebem sozinhos.
+- Verifica 15 segundos após abrir e a cada hora, baixa em segundo plano (progresso no log a cada 10%) e instala quando a janela principal está na bandeja ou minimizada. O instalador roda em modo `passive` (só uma barra de progresso, sem perguntas) e reabre o app.
 - Configurações > Geral: opção "Atualizar automaticamente pelo GitHub" (ligada por padrão) e botão "Verificar agora". Com a opção desligada, o botão só informa se há versão nova.
+- Rodapé do menu lateral: versão instalada, "Atualizar para", "Verificar atualizações" e "Outras versões". "Atualizar" instala na hora. Escolher uma versão anterior desliga a atualização automática.
+- Só o app instalado pelo instalador se atualiza. Em `npm run tauri dev` o app apenas avisa que há versão nova.
 - Endpoint em `src-tauri/tauri.conf.json` (`plugins.updater.endpoints`): `https://github.com/Nickollasgarroio/WinSmartHome/releases/latest/download/latest.json`. Ajuste se o repositório tiver outro dono ou nome.
 
 ### 1. Gerar a chave de assinatura (uma vez)
@@ -61,19 +64,11 @@ Em Settings > Secrets and variables > Actions do repositório:
 
 ### 3. Publicar uma versão
 
-1. Atualize a versão em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json` (ex.: `0.2.0`).
-2. Faça commit, crie a tag e envie:
-
-```powershell
-git tag v0.2.0
-```
-
-```powershell
-git push origin main --tags
-```
-
-3. O workflow `.github/workflows/release.yml` compila no Windows, assina o instalador (`--config src-tauri/tauri.release.conf.json` liga `createUpdaterArtifacts`) e publica a release com `WinSmartHome_<versão>_x64-setup.exe`, a assinatura `.sig` e o `latest.json`.
-4. A release precisa ser pública e não rascunho para `releases/latest/download/latest.json` funcionar (repositório privado não serve ao atualizador sem token).
+1. Faça push (ou merge) no `main`. O workflow `.github/workflows/release.yml` compila no Windows, assina e publica a release com o instalador, a assinatura `.sig` e o `latest.json`.
+2. A versão é X.Y do `package.json` mais o número da execução do workflow (ex.: `0.1.12`), aplicada por `scripts/release-version.mjs`. Para mudar X.Y, altere `package.json`. Não renomeie o workflow: o número recomeçaria e os apps não veriam as versões novas.
+3. As novidades mostradas no app são os títulos dos commits desde a versão anterior.
+4. Para publicar sem push: aba Actions > release > Run workflow.
+5. O repositório precisa ser público, porque o app baixa as versões sem login.
 
 ### Build local
 

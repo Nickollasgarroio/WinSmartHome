@@ -14,6 +14,7 @@ import { Console } from "./pages/Console";
 import { Lists } from "./pages/Lists";
 import { Routines } from "./pages/Routines";
 import { startRoutineEngine } from "./lib/routines";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { DevicePanel } from "./components/DevicePanel";
 import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
 import { log } from "./lib/logger";
@@ -180,6 +181,7 @@ export default function App() {
       <Sidebar page={page} onChange={setPage} connected={connected} />
       <main>
         <TitleBar title={t(TITLES[page])} />
+        <UpdateBanner />
         <div className="content">
           {page === "assistant" && <Assistant rooms={rooms} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
