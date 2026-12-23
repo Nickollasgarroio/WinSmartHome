@@ -412,7 +412,9 @@ fn parse_pairing_result(result: &Value) -> (Vec<String>, Vec<String>) {
 fn pairing_result_handles_pending_failure_and_success() {
     assert_eq!(parse_pairing_result(&json!({"success":[],"failed":[]})), (vec![], vec![]));
     let failed = json!({"failed":[{"code":"42","msg":"Teste"}]});
-    assert_eq!(parse_pairing_result(&failed).1, ["Teste (código 42)"]);
+    let expected = crate::i18n::tf("rs.withCode", &[("msg", &"Teste"), ("code", &"42")]);
+    assert!(expected.contains("Teste") && expected.contains("42"));
+    assert_eq!(parse_pairing_result(&failed).1, [expected]);
     assert_eq!(parse_pairing_result(&json!({"success":[{"device_id":"abc"}]})).0, ["abc"]);
 }
 
