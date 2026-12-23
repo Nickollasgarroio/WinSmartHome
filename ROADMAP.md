@@ -13,6 +13,7 @@ Alternativa open source à Alexa para desktop. Funcionalidades validadas em 2026
 - [x] IA criando padrões de fita a partir de pedidos em linguagem natural, com prévia e confirmação
 - [x] Painel de detalhes do dispositivo com todos os controles (inclui controles extras genéricos lidos da API: som, oscilação, trava, timer)
 - [x] Grupos/cômodos (aba Casa), "apaga a sala"
+- [x] Aba Casa com planta 3D e 2D, cômodos e aparelhos posicionados e luz de cada cômodo conforme o estado real
 - [x] Consultar estado ("a luz da sala está ligada?")
 - [x] Ar-condicionado / termostato ("ar em 22 graus")
 - [x] Cortina em % ("abre a cortina pela metade")

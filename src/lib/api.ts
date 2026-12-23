@@ -27,7 +27,7 @@ export type AppConfig = {
   idle_minutes: number;
   auto_update: boolean;
 };
-export type Room = { id: string; name: string; icon: string; device_ids: string[] };
+export type Room = { id: string; name: string; icon: string; device_ids: string[]; /** Posição na planta da aba Casa: "" automática, "none" fora da planta ou o id da posição */ spot?: string };
 type MinMax = { min?: number; max?: number; scale?: number; step?: number };
 export type SpecValues = MinMax & { unit?: string; range?: string[]; h?: MinMax; s?: MinMax; v?: MinMax };
 export type SpecFunction = { code: string; type: string; values: SpecValues; name?: string };

@@ -29,6 +29,8 @@ pub struct Room {
     pub name: String,
     pub icon: String,
     pub device_ids: Vec<String>,
+    /// Posição na planta da aba Casa ("" automática, "none" fora da planta)
+    pub spot: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]

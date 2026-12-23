@@ -183,7 +183,7 @@ export default function App() {
         <div className="content">
           {page === "assistant" && <Assistant rooms={rooms} ensureDevices={ensureDevices} focusSignal={focusSignal} onChanged={() => load().catch(() => {})}
               voiceState={voiceState} partial={partial} voiceCommand={voiceCommand} voiceError={voiceError} install={install} onVoiceConsumed={() => setVoiceCommand(null)} />}
-          {page === "home" && <Home devices={devices} rooms={rooms} saveRooms={saveRooms} openDevice={setPanel} reload={() => load().catch(() => {})} />}
+          {page === "home" && <Home devices={devices} rooms={rooms} saveRooms={saveRooms} openDevice={setPanel} setDevices={(f) => update(f(devicesRef.current))} reload={() => load().catch(() => {})} />}
           {page === "devices" && <Devices pairing={pair?.state === "running"} onPair={startPair} devices={devices} loading={loading} error={error} reload={() => load().catch(() => {})} setDevices={update} openDevice={setPanel} />}
           {page === "routines" && <Routines devices={devices} />}
           {page === "lists" && <Lists />}
