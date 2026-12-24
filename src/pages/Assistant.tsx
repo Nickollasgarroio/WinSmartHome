@@ -191,7 +191,7 @@ export function Assistant({ rooms, ensureDevices, focusSignal, onChanged, voiceS
   }
 
   const idleHint =
-    voiceState === "off" ? t("asst.voiceOff") : t("asst.idle");
+    voiceState === "off" ? t("asst.voiceOff") : voiceState === "loading" ? t("asst.voiceLoading") : t("asst.idle");
 
   return (
     <div className="assistant-layout">

@@ -36,13 +36,14 @@ export type SpecFunction = { code: string; type: string; values: SpecValues; nam
 export type DeviceSpec = { category: string; functions: SpecFunction[]; status: SpecFunction[] };
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogEntry = { ts: number; level: LogLevel; source: string; msg: string };
-export type VoiceState = "off" | "idle" | "listening" | "transcribing";
+export type VoiceState = "off" | "loading" | "idle" | "listening" | "transcribing";
 export type VoiceStatus = {
   installed: boolean;
   whisper_variant: "cuda" | "cpu" | null;
   preferred_variant: "cuda" | "cpu";
   cuda_available: boolean;
   running: boolean;
+  loading: boolean;
   installing: boolean;
 };
 export type InstallProgress = { stage: string; pct: number };

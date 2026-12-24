@@ -104,7 +104,7 @@ fn on_wake(app: &AppHandle) {
     }
 }
 
-fn start_voice(app: &AppHandle, wake: bool) -> Result<voice::VoiceHandle, String> {
+fn start_voice(app: &AppHandle, wake: bool) -> voice::VoiceHandle {
     let state = app.state::<AppState>();
     let cfg = state.config.lock().unwrap().clone();
     let opts = voice::VoiceOptions { wake_words: cfg.wake_words.into_iter().take(1).collect(), language: cfg.language, gpu: cfg.gpu, hints: state.hints.clone() };
@@ -127,7 +127,7 @@ fn apply_voice(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     log::info("voice", "Starting voice engine (wake word listening)");
-    *slot = Some(start_voice(app, true)?);
+    *slot = Some(start_voice(app, true));
     Ok(())
 }
 
@@ -140,6 +140,8 @@ struct VoiceStatus {
     preferred_variant: String,
     cuda_available: bool,
     running: bool,
+    /// Abrindo o microfone e o modelo
+    loading: bool,
     installing: bool,
 }
 
@@ -158,12 +160,14 @@ fn set_idle_minutes(state: State<AppState>, minutes: u32) -> Result<(), String> 
 #[tauri::command]
 fn voice_status(state: State<AppState>) -> VoiceStatus {
     let gpu = state.config.lock().unwrap().gpu.clone();
+    let (running, loading) = state.voice.lock().unwrap().as_ref().map_or((false, false), |h| (h.is_ready(), h.alive() && !h.is_ready()));
     VoiceStatus {
         installed: voice::is_installed(&state.voice_dir),
         whisper_variant: voice::usable_variant(&state.voice_dir, &gpu).map(String::from),
         preferred_variant: voice::resolve_variant(&gpu).into(),
         cuda_available: voice::cuda_available(),
-        running: state.voice.lock().unwrap().is_some(),
+        running,
+        loading,
         installing: state.installing.load(Ordering::SeqCst),
     }
 }
@@ -215,8 +219,8 @@ fn voice_listen_now(app: AppHandle) -> Result<(), String> {
     if !voice::is_installed(&state.voice_dir) {
         return Err(crate::i18n::t("rs.installVoice"));
     }
-    if state.voice.lock().unwrap().is_none() {
-        let h = start_voice(&app, false)?;
+    if !state.voice.lock().unwrap().as_ref().is_some_and(|h| h.alive()) {
+        let h = start_voice(&app, false);
         *state.voice.lock().unwrap() = Some(h);
     }
     if let Some(h) = state.voice.lock().unwrap().as_ref() {

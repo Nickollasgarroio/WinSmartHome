@@ -422,6 +422,8 @@ pub struct VoiceOptions {
 pub struct VoiceHandle {
     stop: Arc<AtomicBool>,
     listen_now: Arc<AtomicBool>,
+    /// Microfone e modelo abertos
+    ready: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -429,12 +431,25 @@ impl VoiceHandle {
     pub fn listen_now(&self) {
         self.listen_now.store(true, Ordering::SeqCst);
     }
+
+    /// Falso quando a engine não conseguiu abrir ou já terminou.
+    pub fn alive(&self) -> bool {
+        self.thread.as_ref().is_some_and(|t| !t.is_finished())
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.alive() && self.ready.load(Ordering::SeqCst)
+    }
 }
 
 impl Drop for VoiceHandle {
     fn drop(&mut self) {
         crate::log::info("voice", "Stopping voice engine");
         self.stop.store(true, Ordering::SeqCst);
+        // Ainda carregando: não espera, a thread se encerra sozinha ao terminar de abrir
+        if !self.ready.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
@@ -468,6 +483,7 @@ fn fresh_record(from_wake: bool, buf: Vec<i16>) -> Mode {
 type Setup = (cpal::Stream, Vosk, mpsc::Receiver<Vec<i16>>, u32);
 
 fn open_mic(base: &Path) -> Result<Setup, String> {
+    let t0 = Instant::now();
     let dev = cpal::default_host().default_input_device().ok_or_else(|| crate::i18n::t("rs.noMic"))?;
     let cfg = dev.default_input_config().map_err(|e| crate::i18n::tf("rs.micUnavailable", &[("error", &e)]))?;
     let ch = cfg.channels() as usize;
@@ -496,17 +512,22 @@ fn open_mic(base: &Path) -> Result<Setup, String> {
         f => return Err(crate::i18n::tf("rs.audioFormat", &[("format", &format!("{f:?}"))])),
     }
     .map_err(|e| crate::i18n::tf("rs.micOpenFail", &[("error", &e)]))?;
+    crate::log::debug("voice", format!("Microphone configured in {} ms, loading wake word model", t0.elapsed().as_millis()));
+    let t0 = Instant::now();
     let vosk = Vosk::load(base, rate as f32)?;
+    crate::log::debug("voice", format!("Wake word model loaded in {} ms", t0.elapsed().as_millis()));
     stream.play().map_err(|e| crate::i18n::tf("rs.micStartFail", &[("error", &e)]))?;
     Ok((stream, vosk, rx, rate))
 }
 
-/// Inicia a escuta numa thread dedicada (stream do cpal e Vosk não são Send).
-pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn(&AppHandle) + Send + 'static) -> Result<VoiceHandle, String> {
+/// Inicia a escuta numa thread dedicada (stream do cpal e Vosk não são Send) e volta na hora:
+/// com o disco frio o modelo pode levar dezenas de segundos, e a interface não pode esperar.
+/// O resultado chega pelos eventos "voice-state" e "voice-error".
+pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn(&AppHandle) + Send + 'static) -> VoiceHandle {
     let stop = Arc::new(AtomicBool::new(false));
     let listen_now = Arc::new(AtomicBool::new(false));
-    let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
-    let (s2, l2) = (stop.clone(), listen_now.clone());
+    let ready = Arc::new(AtomicBool::new(false));
+    let (s2, l2, r2) = (stop.clone(), listen_now.clone(), ready.clone());
     let wakes: Vec<Vec<char>> = opts
         .wake_words
         .iter()
@@ -514,11 +535,26 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         .filter(|w| !w.is_empty())
         .collect();
 
+    emit_state(&app, "loading");
     let thread = std::thread::spawn(move || {
-        let (_stream, mut vosk, rx, rate) = match open_mic(&base) {
-            Ok(v) => { let _ = ready_tx.send(Ok(())); v }
-            Err(e) => { let _ = ready_tx.send(Err(e)); return; }
+        let t0 = Instant::now();
+        let opened = open_mic(&base);
+        // Desligada ou trocada por outra enquanto carregava: sai sem mexer no estado
+        if s2.load(Ordering::SeqCst) {
+            crate::log::info("voice", "Voice engine discarded while loading");
+            return;
+        }
+        let (_stream, mut vosk, rx, rate) = match opened {
+            Ok(v) => v,
+            Err(e) => {
+                crate::log::error("voice", format!("Voice engine failed to start: {e}"));
+                let _ = app.emit("voice-error", e);
+                emit_state(&app, "off");
+                return;
+            }
         };
+        r2.store(true, Ordering::SeqCst);
+        crate::log::info("voice", format!("Voice engine ready in {} ms", t0.elapsed().as_millis()));
         // O Whisper carrega o modelo em segundo plano enquanto o app fica ouvindo.
         let variant = usable_variant(&base, &opts.gpu);
         let has_whisper = variant.is_some();
@@ -782,11 +818,7 @@ pub fn start(app: AppHandle, base: PathBuf, opts: VoiceOptions, on_wake: impl Fn
         emit_state(&app, "off");
     });
 
-    match ready_rx.recv_timeout(Duration::from_secs(30)) {
-        Ok(Ok(())) => Ok(VoiceHandle { stop, listen_now, thread: Some(thread) }),
-        Ok(Err(e)) => { let _ = thread.join(); Err(e) }
-        Err(_) => Err(crate::i18n::t("rs.voiceTimeout")),
-    }
+    VoiceHandle { stop, listen_now, ready, thread: Some(thread) }
 }
 
 // ---------- Instalação (fontes em downloads.json) ----------
