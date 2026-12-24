@@ -137,7 +137,7 @@ export function Home({ devices, rooms, saveRooms, openDevice, setDevices, reload
 
       <div className="home-body">
         <FloorPlan key={view} view={view} placed={placed} lights={lights} devicesOf={devicesOf} selected={selected} onSelect={select} openDevice={openDevice}
-          arranging={arranging} onArrange={setArranging} onMove={moveDevice} />
+          busy={busy} onPower={roomPower} arranging={arranging} onArrange={setArranging} onMove={moveDevice} />
 
         <aside className="rooms-panel">
           {current || zone ? (
@@ -151,6 +151,7 @@ export function Home({ devices, rooms, saveRooms, openDevice, setDevices, reload
                 <h2>{t("home.rooms")}</h2>
                 <span>{rooms.length === 1 ? t("home.roomOne") : t("home.roomsCount", { n: rooms.length })}</span>
               </header>
+              {error && <div className="alert" role="alert">{error}</div>}
               <div className="rooms-list">
                 {!rooms.length && (
                   <>

@@ -1,4 +1,4 @@
-import { Armchair, Bath, BedDouble, Car, DoorOpen, House, Laptop, LocateFixed, Minus, Move, Plus, Sofa, Trees, Utensils, UtensilsCrossed } from "lucide-react";
+import { Armchair, Bath, BedDouble, Car, DoorOpen, House, Laptop, LocateFixed, Minus, Move, Plus, Power, Sofa, Trees, Utensils, UtensilsCrossed } from "lucide-react";
 import { KeyboardEvent, PointerEvent, useRef, useState } from "react";
 import { DeviceIcon } from "./DeviceIcon";
 import { HouseCanvas } from "./HouseCanvas";
@@ -27,16 +27,21 @@ type Props = {
   selected: string | null;
   onSelect: (id: string | null) => void;
   openDevice: (d: Device) => void;
+  /** Aparelhos com comando em andamento */
+  busy: Set<string>;
+  onPower: (r: Room, on: boolean) => void;
   arranging: boolean;
   onArrange: (on: boolean) => void;
   onMove: (d: Device, from: Room, to: Point) => void;
 };
 
 const pct = (n: number) => `${n * 100}%`;
+/** Posição em pixel inteiro, para a borda e o desenho do ícone não arredondarem para lados diferentes. */
+const snap = (n: number) => `round(${pct(n)}, 1px)`;
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
 /** Planta com regiões clicáveis, marcadores dos cômodos, aparelhos, zoom e deslocamento. */
-export function FloorPlan({ view, placed, lights, devicesOf, selected, onSelect, openDevice, arranging, onArrange, onMove }: Props) {
+export function FloorPlan({ view, placed, lights, devicesOf, selected, onSelect, openDevice, busy, onPower, arranging, onArrange, onMove }: Props) {
   const plan = PLANS[view];
   const pz = usePanZoom();
   const drag = useRef<{ id: string; x: number; y: number; to: Point | null } | null>(null);
@@ -87,13 +92,24 @@ export function FloorPlan({ view, placed, lights, devicesOf, selected, onSelect,
           const room = placed.get(s.id);
           if (!room) return null;
           const [ax, ay] = s.region[view].anchor;
+          const online = devicesOf(room).filter((d) => d.online);
+          const on = online.some(isOn);
+          const power = `${on ? t("home.allOff") : t("home.allOn")}: ${room.name}`;
           return (
-            <button key={s.id} className={`plan-marker ${selected === room.id ? "selected" : ""}`} style={{ left: pct(ax / plan.w), top: pct(ay / plan.h) }}
-              title={room.name} aria-label={room.name} aria-pressed={selected === room.id}
-              onClick={(e) => { e.stopPropagation(); onSelect(room.id); }}>
-              <i><RoomIcon name={room.name} kind={kindOf(room.name) ?? s.kind} size={18} /></i>
-              <span>{room.name}</span>
-            </button>
+            <div key={s.id} className="plan-spot" style={{ left: snap(ax / plan.w), top: snap(ay / plan.h) }}>
+              <button className={`plan-marker ${selected === room.id ? "selected" : ""}`}
+                title={room.name} aria-label={room.name} aria-pressed={selected === room.id}
+                onClick={(e) => { e.stopPropagation(); onSelect(room.id); }}>
+                <i><RoomIcon name={room.name} kind={kindOf(room.name) ?? s.kind} size={18} /></i>
+                <span>{room.name}</span>
+              </button>
+              {!arranging && online.length > 0 && (
+                <button className={`plan-power ${on ? "on" : ""}`} title={power} aria-label={power} disabled={online.some((d) => busy.has(d.id))}
+                  onClick={(e) => { e.stopPropagation(); onPower(room, !on); }}>
+                  <i><Power size={16} /></i>
+                </button>
+              )}
+            </div>
           );
         })}
 
@@ -108,7 +124,7 @@ export function FloorPlan({ view, placed, lights, devicesOf, selected, onSelect,
             const label = state ? `${d.name} · ${state}` : d.name;
             return (
               <button key={key} className={`plan-dev ${!d.online ? "offline" : isOn(d) ? "on" : ""} ${moving?.id === key ? "moving" : ""}`}
-                style={{ left: pct(at[0]), top: pct(at[1]) }} title={label} aria-label={label}
+                style={{ left: snap(at[0]), top: snap(at[1]) }} title={label} aria-label={label}
                 onPointerDown={(e) => {
                   if (!arranging || e.button !== 0) return;
                   e.stopPropagation();
