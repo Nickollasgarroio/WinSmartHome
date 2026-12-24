@@ -24,8 +24,8 @@ export function VersionMenu() {
   return (
     <div className="ver" onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <button className={`ver-btn ${update ? "new" : ""}`} aria-expanded={open} title={stateText(st) || t("upd.version", { version: st.current })} onClick={() => (open ? close() : setOpen(true))}>
-        {update && <span>{t("upd.new")}{st.state === "downloading" && ` ${st.pct}%`}</span>}
         <b>v{st.current}</b>
+        {update && <><i>-</i><span>{t("upd.new")}{st.state === "downloading" && ` ${st.pct}%`}</span></>}
       </button>
       {open && (
         <>

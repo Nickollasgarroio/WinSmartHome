@@ -619,8 +619,9 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
 /* Versão e atualização */
 .sidebar { position: relative; z-index: 10; }
 .ver { position: relative; margin-top: 6px; }
-.ver-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; padding: 8px 18px; border-radius: 10px; color: var(--muted); font-size: 13px; }
+.ver-btn { display: flex; align-items: center; gap: 6px; white-space: nowrap; max-width: 100%; padding: 8px 18px; border-radius: 10px; color: var(--muted); font-size: 13px; }
 .ver-btn b { font-weight: 500; }
+.ver-btn i { font-style: normal; color: var(--muted); }
 .ver-btn:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
 /* Atualização disponível: moldura na cor do tema, com brilho pulsando */
 .ver-btn.new { color: var(--text); border: 1.5px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); animation: ver-glow 2.4s ease-in-out infinite; }
@@ -745,7 +746,8 @@ html[data-mode="economy"] { --cyan: #34d399; --blue: #10b981; --violet: #a3e635;
   .rooms-panel { width: 100%; max-height: none; }
 }
 @media (max-width: 860px) {
-  .ver-btn { width: 100%; padding: 8px 2px; font-size: 11.5px; align-items: center; }
+  .ver-btn { flex-direction: column; gap: 1px; white-space: normal; width: 100%; padding: 8px 2px; font-size: 11.5px; align-items: center; }
+  .ver-btn i { display: none; }
   .ver-btn span { font-size: 10.5px; line-height: 1.2; text-align: center; }
   .upd-banner { margin: 0 24px 12px; }
 }
