@@ -48,18 +48,18 @@
 ### 1. Gerar a chave de assinatura (uma vez)
 
 ```powershell
-npm run tauri signer generate -- -w "$env:USERPROFILE\.tauri\winsmarthome.key"
+npm run tauri signer generate -- -w "$env:USERPROFILE\.tauri\winsmarthome-updater.key"
 ```
 
-- Guarde a chave privada (`winsmarthome.key`) e a senha fora do repositório (gerenciador de senhas). Sem elas não é possível publicar atualizações que os apps já instalados aceitem.
-- Copie o conteúdo de `winsmarthome.key.pub` (chave pública) para `plugins.updater.pubkey` em `src-tauri/tauri.conf.json`, no lugar de `REPLACE_WITH_UPDATER_PUBLIC_KEY`. A chave pública pode ficar no repositório.
+- Guarde a chave privada (`winsmarthome-updater.key`) e a senha fora do repositório (gerenciador de senhas). Sem elas não é possível publicar atualizações que os apps já instalados aceitem.
+- Copie o conteúdo de `winsmarthome-updater.key.pub` (chave pública) para `plugins.updater.pubkey` em `src-tauri/tauri.conf.json`, no lugar de `REPLACE_WITH_UPDATER_PUBLIC_KEY`. A chave pública pode ficar no repositório.
 - `.gitignore` bloqueia `*.key` e `*.key.pub`.
 
 ### 2. Segredos no GitHub
 
 Em Settings > Secrets and variables > Actions do repositório:
 
-- `TAURI_SIGNING_PRIVATE_KEY`: conteúdo do arquivo `winsmarthome.key`.
+- `TAURI_SIGNING_PRIVATE_KEY`: conteúdo do arquivo `winsmarthome-updater.key`.
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: a senha escolhida.
 
 ### 3. Publicar uma versão
