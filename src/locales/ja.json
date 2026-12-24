@@ -786,6 +786,7 @@
  "upd.isAvailable": "WinSmartHome {version} が利用できます",
  "upd.later": "後で",
  "upd.loading": "バージョンを読み込み中...",
+ "upd.new": "新しいバージョン",
  "upd.none": "公開済みのバージョンはまだありません。",
  "upd.olderHint": "古いバージョンを選ぶと自動更新はオフになります。",
  "upd.others": "他のバージョン",
