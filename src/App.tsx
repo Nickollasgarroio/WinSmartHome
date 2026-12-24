@@ -16,8 +16,9 @@ import { Routines } from "./pages/Routines";
 import { startRoutineEngine } from "./lib/routines";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { DevicePanel } from "./components/DevicePanel";
-import { api, Device, InstallProgress, Room, VoiceState } from "./lib/api";
+import { api, categoryLabel, Device, InstallProgress, isOn, isWallSwitch, Room, VoiceState } from "./lib/api";
 import { log } from "./lib/logger";
+import { roomLight } from "./lib/roomLight";
 import { loadHouse } from "./lib/house";
 import { t, useLang } from "./lib/i18n";
 
@@ -84,6 +85,7 @@ export default function App() {
       const d = await api.listDevices();
       devicesRef.current = d;
       setDevices(d);
+      d.filter((x) => !categoryLabel(x.category)).forEach((x) => log("info", "tuya", `Unknown category "${x.category}" for "${x.name}" (${x.product_name}); wall switch: ${isWallSwitch(x)}, on: ${isOn(x)}, room light: ${Math.round(roomLight([x], new Map()).level * 100)}%`));
       // Contexto pro Whisper: palavras de comando + nomes dos dispositivos
       api.voiceSetHints(`Acenda, apague, ligue, desligue, abra, feche. ${d.map((x) => x.name).join(", ")}.`).catch(() => {});
       setError(null);

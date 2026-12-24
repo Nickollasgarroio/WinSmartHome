@@ -1,5 +1,5 @@
 /** Luz de um cômodo na planta a partir do estado real dos aparelhos. */
-import { Device, isOn, LIGHT_CATEGORIES } from "./api";
+import { Device, isOn, isWallSwitch, LIGHT_CATEGORIES } from "./api";
 import { Caps, stateOf } from "./devices";
 import { RoomLight } from "./house";
 
@@ -9,7 +9,7 @@ const MIN_LEVEL = 0.08;
 /** Aparelhos que iluminam: as lâmpadas; sem nenhuma, os interruptores de parede. */
 export function lightSources(devices: Device[]): Device[] {
   const lamps = devices.filter((d) => LIGHT_CATEGORIES.includes(d.category));
-  return lamps.length ? lamps : devices.filter((d) => d.category === "kg");
+  return lamps.length ? lamps : devices.filter(isWallSwitch);
 }
 
 /** Vale a lâmpada mais forte do cômodo. Sem luz acesa e online, o cômodo fica escuro. */

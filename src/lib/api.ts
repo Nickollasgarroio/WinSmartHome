@@ -115,6 +115,9 @@ export function gangCodes(d: Device): string[] {
     .sort((a, b) => Number(a.slice(7)) - Number(b.slice(7)));
 }
 
+/** Interruptor de parede: categoria própria ou, em modelos que a Tuya não classifica, pelas teclas numeradas. */
+export const isWallSwitch = (d: Device) => d.category === "kg" || (!CATEGORIES.includes(d.category) && gangCodes(d).length > 0);
+
 /** Códigos que ligam/desligam o aparelho inteiro (todas as teclas, no interruptor). */
 export function powerCodes(d: Device): string[] {
   const main = ["switch_led", "switch"].find((c) => d.status.some((s) => s.code === c));

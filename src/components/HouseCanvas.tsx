@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HouseRenderer, loadHouse, RoomLight } from "../lib/house";
 import { t } from "../lib/i18n";
+import { log } from "../lib/logger";
 
 /** Casa 3D com a luz de cada cômodo. Abre já no estado atual e anima só as mudanças. */
 export function HouseCanvas({ lights }: { lights: Record<string, RoomLight> }) {
@@ -22,6 +23,9 @@ export function HouseCanvas({ lights }: { lights: Record<string, RoomLight> }) {
   }, []);
 
   useEffect(() => { renderer.current?.setLights(lights); }, [lights]);
+
+  const lit = Object.entries(lights).filter(([, l]) => l.level > 0).map(([id, l]) => `${id} ${Math.round(l.level * 100)}%`).join(", ");
+  useEffect(() => { log("info", "home", `Lit rooms on the plan: ${lit || "none"}`); }, [lit]);
 
   return (
     <>
